@@ -22,6 +22,7 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
   final Set<String> _processingIds = {};
 
   static const _brownDeep = Color(0xFF3E2723);
+  static const _brownDark = Color(0xFF3E2723);
   static const _brownMain = Color(0xFF5D4037);
   static const _brownSoft = Color(0xFFEFEBE9);
   static const _borderBrown = Color(0xFFE8DCD5);

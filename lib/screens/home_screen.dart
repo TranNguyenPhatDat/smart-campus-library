@@ -22,6 +22,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static const int _itemsPerPage = 8;
   final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
 
+  int _currentBannerIndex = 0;
+  final PageController _bannerPageController = PageController();
+
   String _searchQuery = '';
   String _selectedCategory = 'Tất cả';
   final List<String> _categories = [
@@ -61,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _bannerPageController.dispose();
     super.dispose();
   }
 
@@ -435,7 +439,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Thông tin sách
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -469,7 +472,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 1. FORM NHẬP THÔNG TIN GIAO HÀNG
                     const Text('📦 Thông tin nhận sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 8),
                     TextField(
@@ -505,7 +507,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // 2. CHỌN THỜI HẠN THUÊ SÁCH (GÓI SẴN HOẶC CHỌN KHOẢNG NGÀY CỤ THỂ)
                     const Text('⏱️ Chọn thời hạn thuê:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 6),
                     Row(
@@ -535,7 +536,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 8),
 
-                    // Nút chọn khoảng ngày tùy chỉnh
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -570,7 +570,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // 3. KHUNG DỰ TÍNH PHÍ THUÊ
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
@@ -657,7 +656,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Navigator.pop(dialogContext);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Đã đặt thuê sách thành công! Đơn hàng đang được chuẩn bị.'),
+                        content: const Text('Đã đặt thuê sách thành công! Đơn hàng đang được chuẩn bị.'),
                         backgroundColor: _brownMain,
                         action: SnackBarAction(
                           label: 'Xem đơn hàng',
@@ -813,10 +812,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // 1. TOP HEADER (CẬP NHẬT CÁC NÚT ĐƠN HÀNG VÀ MƯỢN TRẢ CHO ADMIN VÀ STUDENT)
+  // 1. TOP HEADER (ĐỔ BÓNG NỔI NỀN TRẮNG KEM HÀI HÒA)
   Widget _buildTopHeader(BuildContext context, bool isWideScreen, int activeBorrowCount) {
     return Container(
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF5D4037).withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Column(
         children: [
@@ -832,7 +840,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(11),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.10),
+                      color: Colors.black.withValues(alpha: 0.12),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -915,12 +923,13 @@ class _HomeScreenState extends State<HomeScreen> {
               
               // NÚT CHỨC NĂNG PHÂN BIỆT RÕ RÀNG CHO ADMIN VÀ SINH VIÊN
               if (_isAdmin) ...[
-                // NÚT DÀNH CHO ADMIN: Quản lý đơn hàng vận chuyển
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brownMain,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    elevation: 2,
+                    shadowColor: _brownMain.withValues(alpha: 0.3),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -936,7 +945,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ] else ...[
-                // NÚT DÀNH CHO SINH VIÊN: Nút Xem Đơn Hàng Giao
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _brownMain,
@@ -957,7 +965,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // NÚT GIỎ HÀNG SINH VIÊN
                 InkWell(
                   onTap: () {
                     Navigator.push(
@@ -1020,7 +1027,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 2. CATEGORY CHIPS
+  // 2. CATEGORY CHIPS VỚI ĐỔ BÓNG NỔI
   Widget _buildCategoryChips() {
     return Container(
       color: Colors.white,
@@ -1035,28 +1042,42 @@ class _HomeScreenState extends State<HomeScreen> {
               final selected = _selectedCategory == cat;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    backgroundColor: selected ? const Color(0xFFE8F5E9) : Colors.white,
-                    side: BorderSide(
-                      color: selected ? _accentGreen : const Color(0xFFD7CCC8),
-                      width: selected ? 1.5 : 1.0,
-                    ),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: _accentGreen.withValues(alpha: 0.25),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : [],
                   ),
-                  onPressed: () {
-                    setState(() {
-                      _selectedCategory = cat;
-                      _currentPage = 1;
-                    });
-                  },
-                  child: Text(
-                    cat,
-                    style: TextStyle(
-                      color: selected ? _accentGreen : _textDark,
-                      fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                      fontSize: 13,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      backgroundColor: selected ? const Color(0xFFE8F5E9) : Colors.white,
+                      side: BorderSide(
+                        color: selected ? _accentGreen : const Color(0xFFD7CCC8),
+                        width: selected ? 1.5 : 1.0,
+                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _selectedCategory = cat;
+                        _currentPage = 1;
+                      });
+                    },
+                    child: Text(
+                      cat,
+                      style: TextStyle(
+                        color: selected ? _accentGreen : _textDark,
+                        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -1068,8 +1089,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 3. BANNER SÁCH HOT
-  Widget _buildHotBooksBanner(List<Book> books) {
+  // 3. CAROUSEL BANNER SẢNH TRANG CHỦ (BANNER KHUYẾN MÃI & SÁCH HOT)
+  Widget _buildHomeCarouselBanner(List<Book> books) {
     if (books.isEmpty) return const SizedBox.shrink();
 
     final sortedBooks = List<Book>.from(books);
@@ -1078,118 +1099,330 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5D4037), Color(0xFF8D6E63)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
+      child: Column(
         children: [
-          // Banner Cover Image
-          Container(
-            width: 80,
-            height: 110,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white24),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: _buildCoverImageWidget(hotBook.coverImage, fit: BoxFit.cover),
-          ),
-          const SizedBox(width: 16),
-          // Banner Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            height: 155,
+            child: PageView(
+              controller: _bannerPageController,
+              onPageChanged: (idx) => setState(() => _currentBannerIndex = idx),
               children: [
+                // SLIDE 1: BANNER SÁCH HOT
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFF6F00),
-                    borderRadius: BorderRadius.circular(4),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4E342E), Color(0xFF8B5A2B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF4E342E).withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: const Text(
-                    '🔥 SÁCH HOT THUÊ NHIỀU NHẤT',
-                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  child: Row(
+                    children: [
+                      // Floating 3D Cover Image
+                      Container(
+                        width: 85,
+                        height: 115,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildCoverImageWidget(hotBook.coverImage, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF6F00),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                '🔥 SÁCH HOT BÁN CHẠY NHẤT',
+                                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              hotBook.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Tác giả: ${hotBook.author}  •  Đã mượn: ${hotBook.borrowCount} lượt',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11.5),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: _brownDark,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              ),
+                              onPressed: () {
+                                if (_isAdmin) {
+                                  _showBookDialog(book: hotBook);
+                                } else {
+                                  _showBorrowDialog(hotBook);
+                                }
+                              },
+                              icon: Icon(
+                                _isAdmin ? Icons.edit_rounded : Icons.bookmark_add_outlined,
+                                size: 15,
+                                color: _brownDark,
+                              ),
+                              label: Text(
+                                _isAdmin ? 'Sửa thông tin sách' : 'Mượn ngay',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  hotBook.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tác giả: ${hotBook.author}  •  Giá: ${_currencyFormat.format(hotBook.pricePerDay)}/ngày',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _brownDark,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+
+                // SLIDE 2: BANNER GIAO SÁCH TẬN NƠI
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2E7D32), Color(0xFF66BB6A)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2E7D32).withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  onPressed: () {
-                    if (_isAdmin) {
-                      _showBookDialog(book: hotBook);
-                    } else {
-                      _showBorrowDialog(hotBook);
-                    }
-                  },
-                  icon: Icon(
-                    _isAdmin ? Icons.edit_rounded : Icons.bookmark_add_outlined,
-                    size: 16,
-                    color: _brownDark,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.local_shipping_rounded, color: Colors.white, size: 38),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                '⚡ ĐẶT MƯỢN ONLINE 24/7',
+                                style: TextStyle(color: Color(0xFF2E7D32), fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Giao Sách Tận Nơi Nội Khu Campus',
+                              style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Miễn phí vận chuyển tận phòng KTX & các Khoa trong trường',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  label: Text(
-                    _isAdmin ? 'Sửa thông tin sách' : 'Mượn ngay',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+
+                // SLIDE 3: BANNER THƯ VIỆN ĐIỆN TỬ
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0284C7), Color(0xFF38BDF8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.auto_stories_rounded, color: Colors.white, size: 38),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                '📚 MINIBOOK SMART LIBRARY',
+                                style: TextStyle(color: Color(0xFF0284C7), fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Hơn 1,000+ Đầu Sách Đa Dạng',
+                              style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Kinh tế, CNTT, Ngoại ngữ, Tâm lý & Kỹ năng sống',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          // CHẤM CHỈ SỐ TRANG CHUYỂN BANNER
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(3, (idx) {
+              final active = _currentBannerIndex == idx;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: active ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: active ? _brownMain : _borderBrown,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              );
+            }),
           ),
         ],
       ),
     );
   }
 
-  // 4. BOOK CARD WIDGET
+  // 4. BOOK CARD WIDGET VỚI HIỆU ỨNG ĐỔ BÓNG NỔI 3D SANG TRỌNG
   Widget _buildBookCard(Book book) {
-    return Card(
-      color: Colors.white,
-      elevation: 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: _borderBrown),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        // ĐỔ BÓNG NỔI 3D
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF5D4037).withValues(alpha: 0.08),
+            blurRadius: 14,
+            spreadRadius: 1,
+            offset: const Offset(0, 6),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+        border: Border.all(color: _borderBrown.withValues(alpha: 0.7)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Bìa Sách
+            // Bìa Sách với Nút HOT floating
             Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: _buildCoverImageWidget(book.coverImage, fit: BoxFit.contain),
+              child: Stack(
+                children: [
+                  Center(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 6,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildCoverImageWidget(book.coverImage, fit: BoxFit.contain),
+                    ),
+                  ),
+                  if (book.borrowCount > 0)
+                    Positioned(
+                      top: 4,
+                      left: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF6F00),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'HOT',
+                          style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 10),
@@ -1201,7 +1434,7 @@ class _HomeScreenState extends State<HomeScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: _textDark,
                 height: 1.25,
               ),
@@ -1225,7 +1458,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: const BorderSide(color: _borderBrown),
                   backgroundColor: _brownSoft,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   minimumSize: const Size(double.infinity, 32),
                 ),
                 onPressed: () => _showBookDialog(book: book),
@@ -1249,14 +1482,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   side: const BorderSide(color: Color(0xFFFBC02D)),
                   backgroundColor: const Color(0xFFFFFDE7),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  elevation: 1,
+                  shadowColor: const Color(0xFFFBC02D).withValues(alpha: 0.3),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   minimumSize: const Size(double.infinity, 32),
                 ),
                 onPressed: () => _showBorrowDialog(book),
-                icon: const Icon(Icons.add_shopping_cart_rounded, size: 16, color: Color(0xFFF57F17)),
+                icon: const Icon(Icons.add_shopping_cart_rounded, size: 16, color: Color(0xFFD84315)),
                 label: const Text(
                   'Thêm vào giỏ hàng',
-                  style: TextStyle(color: Color(0xFFF57F17), fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: Color(0xFFD84315), fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -1289,7 +1524,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(
                       color: _currentPage == i ? const Color(0xFF42A5F5) : const Color(0xFFE0E0E0),
                     ),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(6),
+                    boxShadow: _currentPage == i
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFF42A5F5).withValues(alpha: 0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : [],
                   ),
                   child: Text(
                     '$i',
@@ -1315,7 +1559,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     border: Border.all(color: const Color(0xFFE0E0E0)),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '»',
@@ -1459,8 +1703,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           constraints: const BoxConstraints(maxWidth: 1100),
                           child: Column(
                             children: [
-                              // Banner Sách Hot
-                              _buildHotBooksBanner(allBooks),
+                              // CAROUSEL BANNER SẢNH TRANG CHỦ
+                              _buildHomeCarouselBanner(allBooks),
 
                               if (pageBooks.isEmpty)
                                 const Padding(
@@ -1477,8 +1721,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: crossAxisCount,
                                       childAspectRatio: 0.65,
-                                      crossAxisSpacing: 14,
-                                      mainAxisSpacing: 14,
+                                      crossAxisSpacing: 16,
+                                      mainAxisSpacing: 16,
                                     ),
                                     itemBuilder: (context, index) => _buildBookCard(pageBooks[index]),
                                   ),
