@@ -21,7 +21,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentPage = 1;
   static const int _itemsPerPage = 8;
-  final NumberFormat _currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
+  final NumberFormat _currencyFormat =
+  NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
 
   int _currentBannerIndex = 0;
   final PageController _bannerPageController = PageController();
@@ -44,17 +45,16 @@ class _HomeScreenState extends State<HomeScreen> {
   String _userMssv = '';
   bool _isAdmin = false;
 
-  // Brown & White Color Palette
-  static const _brownDark = Color(0xFF3E2723);    // Warm Coffee
-  static const _brownMain = Color(0xFF5D4037);    // Deep Warm Brown
-  static const _brownLight = Color(0xFF8D6E63);   // Soft Warm Brown
-  static const _brownSoft = Color(0xFFEFEBE9);    // Soft Cream Brown
-  static const _brownMuted = Color(0xFF8D6E63);   // Muted Brown
-  static const _creamBg = Color(0xFFFAF8F5);      // Creamy White Background
-  static const _borderBrown = Color(0xFFE8DCD5);  // Soft Border Color
-  static const _textDark = Color(0xFF3E2723);     // Dark Brown Text
-  static const _textMuted = Color(0xFF795548);    // Muted Brown Text
-  static const _accentGreen = Color(0xFF4CAF50);  // Green Highlight for Chips
+  static const _brownDark = Color(0xFF3E2723);
+  static const _brownMain = Color(0xFF5D4037);
+  static const _brownLight = Color(0xFF8D6E63);
+  static const _brownSoft = Color(0xFFEFEBE9);
+  static const _brownMuted = Color(0xFF8D6E63);
+  static const _creamBg = Color(0xFFFAF8F5);
+  static const _borderBrown = Color(0xFFE8DCD5);
+  static const _textDark = Color(0xFF3E2723);
+  static const _textMuted = Color(0xFF795548);
+  static const _accentGreen = Color(0xFF4CAF50);
 
   StreamSubscription<QuerySnapshot>? _categoriesSubscription;
 
@@ -79,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .snapshots()
         .listen((snapshot) {
       if (!mounted) return;
-      final defaultList = [
+      const defaultList = [
         'Tất cả',
         'Phân tích kinh tế',
         'Văn học',
@@ -92,9 +92,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final dbCategories = snapshot.docs
           .map((doc) {
-            final data = doc.data() as Map<String, dynamic>;
-            return data['name']?.toString() ?? doc.id;
-          })
+        final data = doc.data();
+        return data['name']?.toString() ?? doc.id;
+      })
           .where((name) => name.trim().isNotEmpty)
           .toList();
 
@@ -117,10 +117,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final doc = await userRef.get();
-    final emailLower = (user.email ?? '').toLowerCase();
-    final inferredAdmin = emailLower.contains('admin') || emailLower.contains('thuthu');
+    if (!mounted) return;
 
-    if (doc.exists && mounted) {
+    final emailLower = (user.email ?? '').toLowerCase();
+    final inferredAdmin =
+        emailLower.contains('admin') || emailLower.contains('thuthu');
+
+    if (doc.exists) {
       final data = doc.data()!;
       final roleFromDb = data['role'] == 'admin' || inferredAdmin;
       setState(() {
@@ -143,17 +146,15 @@ class _HomeScreenState extends State<HomeScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      if (mounted) {
-        setState(() {
-          _userName = defaultName;
-          _userMssv = inferredAdmin ? 'CB001' : 'Chưa cập nhật';
-          _isAdmin = inferredAdmin;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _userName = defaultName;
+        _userMssv = inferredAdmin ? 'CB001' : 'Chưa cập nhật';
+        _isAdmin = inferredAdmin;
+      });
     }
   }
 
-  // Hiển thị ảnh bìa từ chuỗi Base64 hoặc URL mạng
   Widget _buildCoverImageWidget(String coverData, {BoxFit fit = BoxFit.contain}) {
     if (coverData.startsWith('data:image')) {
       try {
@@ -162,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return Image.memory(
           bytes,
           fit: fit,
-          errorBuilder: (_, __, ___) => _buildFallbackCover(),
+          errorBuilder: (context, error, stackTrace) => _buildFallbackCover(),
         );
       } catch (_) {
         return _buildFallbackCover();
@@ -173,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return Image.network(
         coverData,
         fit: fit,
-        errorBuilder: (_, __, ___) => _buildFallbackCover(),
+        errorBuilder: (context, error, stackTrace) => _buildFallbackCover(),
       );
     }
 
@@ -189,7 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Thêm Thể Loại Sách Mới
   void _showAddCategoryDialog({Function(String)? onCategoryAdded}) {
     final catController = TextEditingController();
     showDialog(
@@ -201,7 +201,10 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.category, color: _brownMain),
             SizedBox(width: 8),
-            Text('Thêm Thể Loại Sách Mới', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textDark)),
+            Text(
+              'Thêm Thể Loại Sách Mới',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textDark),
+            ),
           ],
         ),
         content: SizedBox(
@@ -244,13 +247,13 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () async {
               final newCat = catController.text.trim();
               if (newCat.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(ctx).showSnackBar(
                   const SnackBar(content: Text('Vui lòng nhập tên thể loại!'), backgroundColor: Colors.orange),
                 );
                 return;
               }
               if (_categories.any((c) => c.toLowerCase() == newCat.toLowerCase())) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(ctx).showSnackBar(
                   const SnackBar(content: Text('Thể loại này đã tồn tại!'), backgroundColor: Colors.orange),
                 );
                 return;
@@ -267,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _categories.add(newCat);
                   }
                 });
-                Navigator.pop(ctx);
+                if (ctx.mounted) Navigator.pop(ctx);
                 if (onCategoryAdded != null) {
                   onCategoryAdded(newCat);
                 }
@@ -289,9 +292,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Xóa thể loại sách
-  Future<void> _deleteCategory(String categoryName, List<Book> allBooks, VoidCallback onSuccess) async {
-    final count = allBooks.where((b) => b.category.toLowerCase() == categoryName.toLowerCase()).length;
+  Future<void> _deleteCategory(
+      String categoryName, List<Book> allBooks, VoidCallback onSuccess) async {
+    final count = allBooks
+        .where((b) => b.category.toLowerCase() == categoryName.toLowerCase())
+        .length;
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -318,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     try {
       await FirebaseFirestore.instance.collection('categories').doc(categoryName).delete();
@@ -342,8 +347,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Chỉnh sửa tên thể loại sách
-  Future<void> _editCategoryName(String oldName, List<Book> allBooks, VoidCallback onSuccess) async {
+  Future<void> _editCategoryName(
+      String oldName, List<Book> allBooks, VoidCallback onSuccess) async {
     final editController = TextEditingController(text: oldName);
 
     final newName = await showDialog<String>(
@@ -397,14 +402,14 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               final val = editController.text.trim();
               if (val.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(ctx).showSnackBar(
                   const SnackBar(content: Text('Tên thể loại không được để trống!'), backgroundColor: Colors.orange),
                 );
                 return;
               }
               if (val.toLowerCase() != oldName.toLowerCase() &&
                   _categories.any((c) => c.toLowerCase() == val.toLowerCase())) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                ScaffoldMessenger.of(ctx).showSnackBar(
                   const SnackBar(content: Text('Tên thể loại này đã tồn tại!'), backgroundColor: Colors.orange),
                 );
                 return;
@@ -417,30 +422,28 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
-    if (newName == null || newName.trim().isEmpty || newName.trim() == oldName) return;
+    if (newName == null || newName.trim().isEmpty || newName.trim() == oldName || !mounted) {
+      return;
+    }
 
     final trimmedNewName = newName.trim();
 
     try {
-      // 1. Tạo document thể loại mới trong Firestore
       await FirebaseFirestore.instance.collection('categories').doc(trimmedNewName).set({
         'name': trimmedNewName,
         'createdAt': FieldValue.serverTimestamp(),
       });
 
-      // 2. Xóa document thể loại cũ
       await FirebaseFirestore.instance.collection('categories').doc(oldName).delete();
 
-      // 3. Cập nhật tên thể loại cho các cuốn sách thuộc thể loại này trong Firestore
       final booksToUpdate = allBooks.where((b) =>
-          b.categories.any((c) => c.toLowerCase() == oldName.toLowerCase()) ||
-          b.category.toLowerCase().contains(oldName.toLowerCase())
-      ).toList();
+      b.categories.any((c) => c.toLowerCase() == oldName.toLowerCase()) ||
+          b.category.toLowerCase().contains(oldName.toLowerCase())).toList();
 
       for (final book in booksToUpdate) {
-        final updatedCategories = book.categories.map((c) {
-          return c.toLowerCase() == oldName.toLowerCase() ? trimmedNewName : c;
-        }).toList();
+        final updatedCategories = book.categories
+            .map((c) => c.toLowerCase() == oldName.toLowerCase() ? trimmedNewName : c)
+            .toList();
 
         await FirebaseFirestore.instance.collection('books').doc(book.id).update({
           'category': updatedCategories.join(', '),
@@ -476,7 +479,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Giao diện Quản Lý Thể Loại Sách (Admin)
   void _showCategoryManagementDialog() {
     showDialog(
       context: context,
@@ -496,7 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(Icons.category_rounded, color: _brownMain),
                     SizedBox(width: 8),
                     Text(
-                      '🏷️ Quản Lý Thể Loại Sách',
+                      'Quản Lý Thể Loại Sách',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _textDark),
                     ),
                   ],
@@ -528,8 +530,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 builder: (context, snapshot) {
                   final allBooks = snapshot.hasData
                       ? snapshot.data!.docs
-                          .map((doc) => Book.fromMap(doc.data() as Map<String, dynamic>, doc.id))
-                          .toList()
+                      .map((doc) => Book.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+                      .toList()
                       : <Book>[];
 
                   if (categoriesWithoutAll.isEmpty) {
@@ -541,9 +543,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (context, index) {
                       final cat = categoriesWithoutAll[index];
                       final categoryBooks = allBooks.where((b) =>
-                          b.categories.any((c) => c.toLowerCase() == cat.toLowerCase()) ||
-                          b.category.toLowerCase().contains(cat.toLowerCase())
-                      ).toList();
+                      b.categories.any((c) => c.toLowerCase() == cat.toLowerCase()) ||
+                          b.category.toLowerCase().contains(cat.toLowerCase())).toList();
 
                       return Card(
                         margin: const EdgeInsets.symmetric(vertical: 6),
@@ -592,75 +593,75 @@ class _HomeScreenState extends State<HomeScreen> {
                               padding: const EdgeInsets.all(12),
                               child: categoryBooks.isEmpty
                                   ? Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        const Text('Chưa có sách nào thuộc thể loại này.', style: TextStyle(fontStyle: FontStyle.italic, color: _textMuted, fontSize: 13)),
-                                        TextButton.icon(
-                                          onPressed: () {
-                                            Navigator.pop(dialogContext);
-                                            _showBookDialog(initialCategory: cat);
-                                          },
-                                          icon: const Icon(Icons.add, size: 16),
-                                          label: const Text('Thêm sách mới'),
-                                        ),
-                                      ],
-                                    )
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Chưa có sách nào thuộc thể loại này.', style: TextStyle(fontStyle: FontStyle.italic, color: _textMuted, fontSize: 13)),
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      Navigator.pop(dialogContext);
+                                      _showBookDialog(initialCategory: cat);
+                                    },
+                                    icon: const Icon(Icons.add, size: 16),
+                                    label: const Text('Thêm sách mới'),
+                                  ),
+                                ],
+                              )
                                   : Column(
-                                      children: categoryBooks.map((book) {
-                                        return Container(
-                                          margin: const EdgeInsets.symmetric(vertical: 4),
-                                          padding: const EdgeInsets.all(8),
-                                          decoration: BoxDecoration(
-                                            color: _creamBg,
-                                            borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(color: _borderBrown.withValues(alpha: 0.5)),
+                                children: categoryBooks.map((book) {
+                                  return Container(
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: _creamBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: _borderBrown.withValues(alpha: 0.5)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(6),
+                                          child: Container(
+                                            width: 40,
+                                            height: 50,
+                                            color: Colors.white,
+                                            child: _buildCoverImageWidget(book.coverImage),
                                           ),
-                                          child: Row(
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(6),
-                                                child: Container(
-                                                  width: 40,
-                                                  height: 50,
-                                                  color: Colors.white,
-                                                  child: _buildCoverImageWidget(book.coverImage),
-                                                ),
+                                              Text(
+                                                book.title,
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
-                                              const SizedBox(width: 10),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      book.title,
-                                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
-                                                    Text(
-                                                      'Tác giả: ${book.author} | Kho: ${book.availableCopies} | ${_currencyFormat.format(book.pricePerDay)}/ngày',
-                                                      style: const TextStyle(fontSize: 11, color: _textMuted),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              OutlinedButton.icon(
-                                                style: OutlinedButton.styleFrom(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                                  side: const BorderSide(color: _brownLight),
-                                                ),
-                                                onPressed: () {
-                                                  Navigator.pop(dialogContext);
-                                                  _showBookDialog(book: book);
-                                                },
-                                                icon: const Icon(Icons.edit, size: 14, color: _brownMain),
-                                                label: const Text('Sửa', style: TextStyle(fontSize: 11, color: _brownMain)),
+                                              Text(
+                                                'Tác giả: ${book.author} | Kho: ${book.availableCopies} | ${_currencyFormat.format(book.pricePerDay)}/ngày',
+                                                style: const TextStyle(fontSize: 11, color: _textMuted),
                                               ),
                                             ],
                                           ),
-                                        );
-                                      }).toList(),
+                                        ),
+                                        OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            side: const BorderSide(color: _brownLight),
+                                          ),
+                                          onPressed: () {
+                                            Navigator.pop(dialogContext);
+                                            _showBookDialog(book: book);
+                                          },
+                                          icon: const Icon(Icons.edit, size: 14, color: _brownMain),
+                                          label: const Text('Sửa', style: TextStyle(fontSize: 11, color: _brownMain)),
+                                        ),
+                                      ],
                                     ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ],
                         ),
@@ -682,7 +683,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Quản lý Sách (Thêm / Sửa / Xóa + Thiết lập Giá Thuê/Ngày) dành riêng cho Admin
   void _showBookDialog({Book? book, String? initialCategory}) {
     final titleController = TextEditingController(text: book?.title ?? '');
     final authorController = TextEditingController(text: book?.author ?? '');
@@ -692,7 +692,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final descController = TextEditingController(text: book?.description ?? '');
     final imageController = TextEditingController(text: book?.coverImage ?? '');
 
-    // Khởi tạo danh sách các thể loại đã chọn
     List<String> selectedCategories = [];
     if (book != null) {
       selectedCategories = List<String>.from(book.categories);
@@ -704,285 +703,282 @@ class _HomeScreenState extends State<HomeScreen> {
 
     String imageType = book?.coverImage.startsWith('data:image') == true ? 'base64' : 'url';
 
-    Future<void> pickImage() async {
-      try {
-        final picker = ImagePicker();
-        final XFile? file = await picker.pickImage(
-          source: ImageSource.gallery,
-          maxWidth: 600,
-          imageQuality: 75,
-        );
-        if (file == null) return;
-
-        final bytes = await file.readAsBytes();
-        final base64String = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-        imageController.text = base64String;
-        imageType = 'base64';
-        (context as Element).markNeedsBuild();
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Lỗi chọn ảnh: $e'), backgroundColor: Colors.redAccent),
-          );
-        }
-      }
-    }
-
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            book == null ? 'Thêm Sách Mới (Admin)' : 'Chỉnh Sửa Thông Tin Sách (Admin)',
-            style: const TextStyle(fontWeight: FontWeight.bold, color: _textDark),
-          ),
-          content: SingleChildScrollView(
-            child: SizedBox(
-              width: 500,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: titleController,
-                    decoration: const InputDecoration(labelText: 'Tên sách *'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: authorController,
-                    decoration: const InputDecoration(labelText: 'Tác giả *'),
-                  ),
-                  const SizedBox(height: 14),
+        builder: (ctx, setDialogState) {
+          Future<void> pickImage() async {
+            try {
+              final picker = ImagePicker();
+              final XFile? file = await picker.pickImage(
+                source: ImageSource.gallery,
+                maxWidth: 600,
+                imageQuality: 75,
+              );
+              if (file == null || !ctx.mounted) return;
 
-                  // Khối Chọn Nhiều Thể Loại
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Thể loại sách (có thể chọn nhiều) *',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
-                        onPressed: () {
-                          _showAddCategoryDialog(
-                            onCategoryAdded: (newCat) {
-                              setDialogState(() {
-                                if (!selectedCategories.contains(newCat)) {
-                                  selectedCategories.add(newCat);
-                                }
-                              });
-                            },
-                          );
-                        },
-                        icon: const Icon(Icons.add, size: 16, color: _brownMain),
-                        label: const Text('Thêm thể loại mới', style: TextStyle(fontSize: 12, color: _brownMain, fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: _creamBg,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _borderBrown),
+              final bytes = await file.readAsBytes();
+              if (!ctx.mounted) return;
+              final base64String = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+              setDialogState(() {
+                imageController.text = base64String;
+                imageType = 'base64';
+              });
+            } catch (e) {
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(content: Text('Lỗi chọn ảnh: $e'), backgroundColor: Colors.redAccent),
+                );
+              }
+            }
+          }
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Text(
+              book == null ? 'Thêm Sách Mới (Admin)' : 'Chỉnh Sửa Thông Tin Sách (Admin)',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: _textDark),
+            ),
+            content: SingleChildScrollView(
+              child: SizedBox(
+                width: 500,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: titleController,
+                      decoration: const InputDecoration(labelText: 'Tên sách *'),
                     ),
-                    child: Builder(
-                      builder: (context) {
-                        final allOptions = _categories.where((c) => c != 'Tất cả').toList();
-                        for (final sc in selectedCategories) {
-                          if (!allOptions.contains(sc)) {
-                            allOptions.add(sc);
-                          }
-                        }
-
-                        return Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: allOptions.map((catName) {
-                            final isSelected = selectedCategories.contains(catName);
-                            return FilterChip(
-                              selected: isSelected,
-                              label: Text(
-                                catName,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                  color: isSelected ? _brownDark : _textDark,
-                                ),
-                              ),
-                              selectedColor: const Color(0xFFE8F5E9),
-                              backgroundColor: Colors.white,
-                              checkmarkColor: _accentGreen,
-                              side: BorderSide(
-                                color: isSelected ? _accentGreen : _borderBrown,
-                                width: isSelected ? 1.5 : 1.0,
-                              ),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              onSelected: (bool selected) {
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: authorController,
+                      decoration: const InputDecoration(labelText: 'Tác giả *'),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Thể loại sách (có thể chọn nhiều) *',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+                          onPressed: () {
+                            _showAddCategoryDialog(
+                              onCategoryAdded: (newCat) {
                                 setDialogState(() {
-                                  if (selected) {
-                                    if (!selectedCategories.contains(catName)) {
-                                      selectedCategories.add(catName);
-                                    }
-                                  } else {
-                                    if (selectedCategories.length > 1) {
-                                      selectedCategories.remove(catName);
-                                    } else {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Sách phải có ít nhất 1 thể loại!'),
-                                          backgroundColor: Colors.orange,
-                                          duration: Duration(seconds: 2),
-                                        ),
-                                      );
-                                    }
+                                  if (!selectedCategories.contains(newCat)) {
+                                    selectedCategories.add(newCat);
                                   }
                                 });
                               },
                             );
-                          }).toList(),
-                        );
-                      },
+                          },
+                          icon: const Icon(Icons.add, size: 16, color: _brownMain),
+                          label: const Text('Thêm thể loại mới', style: TextStyle(fontSize: 12, color: _brownMain, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
                     ),
-                  ),
-
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: copiesController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Số lượng kho *'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: priceController,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Giá thuê / 1 ngày (VNĐ) *'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: descController,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Mô tả tóm tắt'),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: imageController,
-                          decoration: InputDecoration(
-                            labelText: imageType == 'url' ? 'URL Ảnh Bìa' : 'Ảnh Base64 đã chọn',
-                            hintText: 'https://...',
-                          ),
-                          onChanged: (_) => setDialogState(() {}),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _brownSoft,
-                          foregroundColor: _brownDark,
-                        ),
-                        onPressed: () async {
-                          await pickImage();
-                          setDialogState(() {});
-                        },
-                        icon: const Icon(Icons.image_search_rounded, size: 18),
-                        label: const Text('Chọn ảnh'),
-                      ),
-                    ],
-                  ),
-                  if (imageController.text.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 6),
                     Container(
-                      height: 100,
+                      padding: const EdgeInsets.all(10),
+                      width: double.infinity,
                       decoration: BoxDecoration(
+                        color: _creamBg,
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: _borderBrown),
-                        borderRadius: BorderRadius.circular(8),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _buildCoverImageWidget(imageController.text),
+                      child: Builder(
+                        builder: (chipCtx) {
+                          final allOptions = _categories.where((c) => c != 'Tất cả').toList();
+                          for (final sc in selectedCategories) {
+                            if (!allOptions.contains(sc)) {
+                              allOptions.add(sc);
+                            }
+                          }
+
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: allOptions.map((catName) {
+                              final isSelected = selectedCategories.contains(catName);
+                              return FilterChip(
+                                selected: isSelected,
+                                label: Text(
+                                  catName,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                    color: isSelected ? _brownDark : _textDark,
+                                  ),
+                                ),
+                                selectedColor: const Color(0xFFE8F5E9),
+                                backgroundColor: Colors.white,
+                                checkmarkColor: _accentGreen,
+                                side: BorderSide(
+                                  color: isSelected ? _accentGreen : _borderBrown,
+                                  width: isSelected ? 1.5 : 1.0,
+                                ),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                onSelected: (bool selected) {
+                                  setDialogState(() {
+                                    if (selected) {
+                                      if (!selectedCategories.contains(catName)) {
+                                        selectedCategories.add(catName);
+                                      }
+                                    } else {
+                                      if (selectedCategories.length > 1) {
+                                        selectedCategories.remove(catName);
+                                      } else {
+                                        ScaffoldMessenger.of(chipCtx).showSnackBar(
+                                          const SnackBar(
+                                            content: Text('Sách phải có ít nhất 1 thể loại!'),
+                                            backgroundColor: Colors.orange,
+                                            duration: Duration(seconds: 2),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
                     ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: copiesController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Số lượng kho *'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: priceController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Giá thuê / 1 ngày (VNĐ) *'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: descController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'Mô tả tóm tắt'),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: imageController,
+                            decoration: InputDecoration(
+                              labelText: imageType == 'url' ? 'URL Ảnh Bìa' : 'Ảnh Base64 đã chọn',
+                              hintText: 'https://...',
+                            ),
+                            onChanged: (_) => setDialogState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _brownSoft,
+                            foregroundColor: _brownDark,
+                          ),
+                          onPressed: pickImage,
+                          icon: const Icon(Icons.image_search_rounded, size: 18),
+                          label: const Text('Chọn ảnh'),
+                        ),
+                      ],
+                    ),
+                    if (imageController.text.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        height: 100,
+                        decoration: BoxDecoration(
+                          border: Border.all(color: _borderBrown),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildCoverImageWidget(imageController.text),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Hủy', style: TextStyle(color: _textMuted)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _brownMain),
-              onPressed: () async {
-                final title = titleController.text.trim();
-                final author = authorController.text.trim();
-                final copies = int.tryParse(copiesController.text.trim()) ?? 0;
-                final pricePerDay = int.tryParse(priceController.text.trim()) ?? 5000;
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Hủy', style: TextStyle(color: _textMuted)),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _brownMain),
+                onPressed: () async {
+                  final title = titleController.text.trim();
+                  final author = authorController.text.trim();
+                  final copies = int.tryParse(copiesController.text.trim()) ?? 0;
+                  final pricePerDay = int.tryParse(priceController.text.trim()) ?? 5000;
 
-                if (title.isEmpty || author.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Vui lòng nhập Tên sách và Tác giả!')),
-                  );
-                  return;
-                }
+                  if (title.isEmpty || author.isEmpty) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      const SnackBar(content: Text('Vui lòng nhập Tên sách và Tác giả!')),
+                    );
+                    return;
+                  }
 
-                if (selectedCategories.isEmpty) {
-                  selectedCategories = ['Khác'];
-                }
+                  if (selectedCategories.isEmpty) {
+                    selectedCategories = ['Khác'];
+                  }
 
-                final bookData = {
-                  'title': title,
-                  'author': author,
-                  'category': selectedCategories.join(', '),
-                  'categories': selectedCategories,
-                  'location': locationController.text.trim(),
-                  'availableCopies': copies,
-                  'pricePerDay': pricePerDay,
-                  'description': descController.text.trim(),
-                  'coverImage': imageController.text.trim(),
-                };
+                  final bookData = {
+                    'title': title,
+                    'author': author,
+                    'category': selectedCategories.join(', '),
+                    'categories': selectedCategories,
+                    'location': locationController.text.trim(),
+                    'availableCopies': copies,
+                    'pricePerDay': pricePerDay,
+                    'description': descController.text.trim(),
+                    'coverImage': imageController.text.trim(),
+                  };
 
-                final collection = FirebaseFirestore.instance.collection('books');
-                if (book == null) {
-                  await collection.add({
-                    ...bookData,
-                    'borrowCount': 0,
-                    'createdAt': FieldValue.serverTimestamp(),
-                  });
-                } else {
-                  await collection.doc(book.id).update(bookData);
-                }
+                  final collection = FirebaseFirestore.instance.collection('books');
+                  if (book == null) {
+                    await collection.add({
+                      ...bookData,
+                      'borrowCount': 0,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                  } else {
+                    await collection.doc(book.id).update(bookData);
+                  }
 
-                if (mounted) {
-                  Navigator.pop(dialogContext);
+                  if (!mounted) return;
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(book == null ? 'Đã thêm sách mới!' : 'Đã cập nhật sách!'),
                       backgroundColor: _brownMain,
                     ),
                   );
-                }
-              },
-              child: Text(book == null ? 'Thêm mới' : 'Cập nhật'),
-            ),
-          ],
-        ),
+                },
+                child: Text(book == null ? 'Thêm mới' : 'Cập nhật'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1002,12 +998,11 @@ class _HomeScreenState extends State<HomeScreen> {
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () async {
               await FirebaseFirestore.instance.collection('books').doc(book.id).delete();
-              if (mounted) {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Đã xóa "${book.title}"')),
-                );
-              }
+              if (!mounted) return;
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Đã xóa "${book.title}"')),
+              );
             },
             child: const Text('Xóa sách'),
           ),
@@ -1016,7 +1011,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Sinh viên Đặt Thuê Sách
   void _showBorrowDialog(Book book) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
@@ -1092,8 +1086,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    const Text('📦 Thông tin nhận sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
+                    const Text('Thông tin nhận sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: nameController,
@@ -1127,8 +1120,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
-                    const Text('⏱️ Chọn thời hạn thuê:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
+                    const Text('Chọn thời hạn thuê:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 6),
                     Row(
                       children: [7, 14, 21, 30].map((days) {
@@ -1156,7 +1148,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 8),
-
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1165,13 +1156,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       onPressed: () async {
                         final picked = await showDateRangePicker(
-                          context: context,
+                          context: ctx,
                           firstDate: DateTime.now(),
                           lastDate: DateTime.now().add(const Duration(days: 365)),
                           initialDateRange: DateTimeRange(start: startDate, end: endDate),
                         );
 
-                        if (picked != null) {
+                        if (picked != null && ctx.mounted) {
                           setDialogState(() {
                             isCustomRange = true;
                             startDate = picked.start;
@@ -1185,12 +1176,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: Text(
                         isCustomRange
                             ? 'Từ ${DateFormat('dd/MM').format(startDate)} đến ${DateFormat('dd/MM').format(endDate)} ($daysToBorrow ngày)'
-                            : '📅 Chọn ngày mượn & trả cụ thể',
+                            : 'Chọn ngày mượn & trả cụ thể',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _textDark),
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
@@ -1227,14 +1217,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   final address = addressController.text.trim();
 
                   if (receiverName.isEmpty || studentId.isEmpty || phone.isEmpty || address.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(ctx).showSnackBar(
                       const SnackBar(content: Text('Vui lòng nhập đầy đủ Tên, SĐT, MSSV và Địa chỉ nhận sách!')),
                     );
                     return;
                   }
 
                   if (book.availableCopies <= 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    ScaffoldMessenger.of(ctx).showSnackBar(
                       const SnackBar(content: Text('Đầu sách này tạm thời đã hết trong kho!')),
                     );
                     return;
@@ -1273,25 +1263,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   await batch.commit();
 
-                  if (mounted) {
-                    Navigator.pop(dialogContext);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: const Text('Đã đặt thuê sách thành công! Đơn hàng đang được chuẩn bị.'),
-                        backgroundColor: _brownMain,
-                        action: SnackBarAction(
-                          label: 'Xem đơn hàng',
-                          textColor: Colors.white,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
-                            );
-                          },
-                        ),
+                  if (!mounted) return;
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Đã đặt thuê sách thành công! Đơn hàng đang được chuẩn bị.'),
+                      backgroundColor: _brownMain,
+                      action: SnackBarAction(
+                        label: 'Xem đơn hàng',
+                        textColor: Colors.white,
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
+                          );
+                        },
                       ),
-                    );
-                  }
+                    ),
+                  );
                 },
                 icon: const Icon(Icons.check_rounded, size: 18),
                 label: const Text('Xác nhận đặt thuê'),
@@ -1303,7 +1292,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Quét mã QR phiếu mượn dành riêng cho Thủ thư (Admin)
   void _showQrScannerModal() {
     showModalBottomSheet(
       context: context,
@@ -1318,9 +1306,16 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             const SizedBox(height: 12),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+            ),
             const SizedBox(height: 12),
-            const Text('Quét Mã QR Phiếu Mượn / Trả Sách (Admin)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: _textDark)),
+            const Text(
+              'Quét Mã QR Phiếu Mượn / Trả Sách (Admin)',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: _textDark),
+            ),
             const SizedBox(height: 12),
             Expanded(
               child: ClipRRect(
@@ -1339,7 +1334,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const Padding(
               padding: EdgeInsets.all(16.0),
-              child: Text('Đưa mã QR phiếu mượn của độc giả vào khung quét', style: TextStyle(color: _textMuted, fontSize: 13)),
+              child: Text(
+                'Đưa mã QR phiếu mượn của độc giả vào khung quét',
+                style: TextStyle(color: _textMuted, fontSize: 13),
+              ),
             ),
           ],
         ),
@@ -1349,9 +1347,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleScannedQrPayload(String rawPayload) async {
     if (!rawPayload.contains('BORROW_ID:')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mã QR không hợp lệ hoặc không phải từ hệ thống MiniBook!')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Mã QR không hợp lệ hoặc không phải từ hệ thống MiniBook!')),
+        );
+      }
       return;
     }
 
@@ -1364,66 +1364,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (borrowId.isEmpty) return;
 
-      final docSnap = await FirebaseFirestore.instance.collection('borrows').doc(borrowId).get();
+      final docSnap =
+      await FirebaseFirestore.instance.collection('borrows').doc(borrowId).get();
+      if (!mounted) return;
+
       if (!docSnap.exists) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Không tìm thấy phiếu mượn tương ứng trong cơ sở dữ liệu!')),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không tìm thấy phiếu mượn tương ứng trong cơ sở dữ liệu!')),
+        );
         return;
       }
 
       final record = BorrowRecord.fromMap(docSnap.data()!, docSnap.id);
 
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (dlgContext) => AlertDialog(
-            title: const Text('Kết Quả Quét QR Phiếu Mượn'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Sách: ${record.bookTitle}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text('Độc giả: ${record.studentName} (${record.studentId})'),
-                Text('Trạng thái hiện tại: ${record.status}'),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dlgContext), child: const Text('Đóng')),
-              if (record.status != 'Đã trả')
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: _brownMain),
-                  onPressed: () async {
-                    Navigator.pop(dlgContext);
-                    final firestore = FirebaseFirestore.instance;
-                    final batch = firestore.batch();
-                    batch.update(firestore.collection('borrows').doc(record.id), {
-                      'status': 'Đã trả',
-                      'orderStatus': 'Đã trả',
-                      'returnedDate': FieldValue.serverTimestamp(),
-                      'confirmedBy': FirebaseAuth.instance.currentUser?.email ?? 'admin',
-                    });
-                    if (record.bookId.isNotEmpty) {
-                      batch.set(firestore.collection('books').doc(record.bookId), {
-                        'availableCopies': FieldValue.increment(1),
-                      }, SetOptions(merge: true));
-                    }
-                    await batch.commit();
-
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Đã xác nhận trả sách cho ${record.studentName} (+1 kho).'), backgroundColor: _brownMain),
-                      );
-                    }
-                  },
-                  child: const Text('Xác nhận đã nhận lại sách'),
-                ),
+      showDialog(
+        context: context,
+        builder: (dlgContext) => AlertDialog(
+          title: const Text('Kết Quả Quét QR Phiếu Mượn'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Sách: ${record.bookTitle}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('Độc giả: ${record.studentName} (${record.studentId})'),
+              Text('Trạng thái hiện tại: ${record.status}'),
             ],
           ),
-        );
-      }
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dlgContext), child: const Text('Đóng')),
+            if (record.status != 'Đã trả')
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: _brownMain),
+                onPressed: () async {
+                  Navigator.pop(dlgContext);
+                  final firestore = FirebaseFirestore.instance;
+                  final batch = firestore.batch();
+                  batch.update(firestore.collection('borrows').doc(record.id), {
+                    'status': 'Đã trả',
+                    'orderStatus': 'Đã trả',
+                    'returnedDate': FieldValue.serverTimestamp(),
+                    'confirmedBy': FirebaseAuth.instance.currentUser?.email ?? 'admin',
+                  });
+                  if (record.bookId.isNotEmpty) {
+                    batch.set(firestore.collection('books').doc(record.bookId), {
+                      'availableCopies': FieldValue.increment(1),
+                    }, SetOptions(merge: true));
+                  }
+                  await batch.commit();
+
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Đã xác nhận trả sách cho ${record.studentName} (+1 kho).'),
+                        backgroundColor: _brownMain,
+                      ),
+                    );
+                  }
+                },
+                child: const Text('Xác nhận đã nhận lại sách'),
+              ),
+          ],
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1433,7 +1435,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // FOOTER LIÊN HỆ DƯỚI CÙNG TRANG WEB
   Widget _buildFooter() {
     return Container(
       width: double.infinity,
@@ -1454,7 +1455,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 spacing: 40,
                 runSpacing: 24,
                 children: [
-                  // Cột 1: Giới thiệu MiniBook
                   SizedBox(
                     width: 320,
                     child: Column(
@@ -1490,15 +1490,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-
-                  // Cột 2: Thông tin liên hệ
                   SizedBox(
                     width: 380,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          '📞 THÔNG TIN LIÊN HỆ & HỖ TRỢ',
+                          'THÔNG TIN LIÊN HỆ & HỖ TRỢ',
                           style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 0.5),
                         ),
                         const SizedBox(height: 12),
@@ -1568,7 +1566,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 1. TOP HEADER
   Widget _buildTopHeader(BuildContext context, bool isWideScreen, int activeBorrowCount) {
     return Container(
       decoration: BoxDecoration(
@@ -1586,7 +1583,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // Logo & App Title
               Container(
                 width: 44,
                 height: 44,
@@ -1629,8 +1625,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-
-              // THANH TÌM KIẾM ĐẶT Ở GIỮA
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1649,7 +1643,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                           style: const TextStyle(fontSize: 13),
                           decoration: InputDecoration(
-                            hintText: '🔍 Tìm kiếm tên sách, tác giả...',
+                            hintText: 'Tìm kiếm tên sách, tác giả...',
                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                             suffixIcon: const Icon(Icons.search, size: 18, color: _brownMuted),
                             filled: true,
@@ -1664,7 +1658,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-
               if (isWideScreen) ...[
                 PopupMenuButton<String>(
                   child: Padding(
@@ -1705,7 +1698,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(width: 12),
               ],
-              
               if (_isAdmin) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
@@ -1724,7 +1716,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                   icon: const Icon(Icons.local_shipping_outlined, size: 18),
                   label: const Text(
-                    '📦 Quản Lý Đơn Hàng',
+                    'Quản Lý Đơn Hàng',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
@@ -1738,10 +1730,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     shadowColor: _brownLight.withValues(alpha: 0.3),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () => _showCategoryManagementDialog(),
+                  onPressed: _showCategoryManagementDialog,
                   icon: const Icon(Icons.category_outlined, size: 18),
                   label: const Text(
-                    '🏷️ Quản Lý Thể Loại',
+                    'Quản Lý Thể Loại',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
@@ -1762,16 +1754,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   label: const Text(
-                    '⚠️ Quản Lý Khiếu Nại',
+                    'Quản Lý Khiếu Nại',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ] else ...[
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _brownMain,
-                    side: const BorderSide(color: _borderBrown),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brownMain,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    elevation: 2,
+                    shadowColor: _brownMain.withValues(alpha: 0.3),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1780,38 +1774,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
                     );
                   },
-                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                  label: const Text(
-                    'Đơn hàng giao',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: _brownSoft,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _borderBrown),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.shopping_cart_outlined, size: 20, color: _brownMain),
-                        const SizedBox(width: 6),
-                        Text(
-                          '($activeBorrowCount)',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: _brownMain, fontSize: 13),
-                        ),
-                      ],
-                    ),
+                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                  label: Text(
+                    'Đơn hàng của tôi ($activeBorrowCount)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ],
@@ -1822,7 +1788,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 2. CATEGORY CHIPS
   Widget _buildCategoryChips() {
     return Container(
       color: Colors.white,
@@ -1842,12 +1807,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: selected
                         ? [
-                            BoxShadow(
-                              color: _accentGreen.withValues(alpha: 0.25),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
+                      BoxShadow(
+                        color: _accentGreen.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
                         : [],
                   ),
                   child: OutlinedButton(
@@ -1884,7 +1849,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 3. HERO CAROUSEL BANNER LỚN (ĐỒNG BỘ THEO MẪU BOOKSTORE HIỆN ĐẠI)
   Widget _buildHomeCarouselBanner(List<Book> books) {
     if (books.isEmpty) return const SizedBox.shrink();
 
@@ -1897,12 +1861,11 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           SizedBox(
-            height: 240, // Hero Banner lớn
+            height: 240,
             child: PageView(
               controller: _bannerPageController,
               onPageChanged: (idx) => setState(() => _currentBannerIndex = idx),
               children: [
-                // SLIDE 1: HERO BANNER SÁCH HOT
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
                   decoration: BoxDecoration(
@@ -1970,7 +1933,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   _showBorrowDialog(hotBook);
                                 }
                               },
-                              child: const Text('MƯỢN SÁCH NGAY ➔', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: const Text('MƯỢN SÁCH NGAY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                             ),
                           ],
                         ),
@@ -1997,8 +1960,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-
-                // SLIDE 2: HERO BANNER GIAO SÁCH TẬN NƠI
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
                   decoration: BoxDecoration(
@@ -2050,7 +2011,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               onPressed: () {},
-                              child: const Text('XEM SÁCH MỚI ➔', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: const Text('XEM SÁCH MỚI', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                             ),
                           ],
                         ),
@@ -2068,8 +2029,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-
-                // SLIDE 3: HERO BANNER KHO SÁCH ĐIỆN TỬ
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
                   decoration: BoxDecoration(
@@ -2121,7 +2080,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               onPressed: () {},
-                              child: const Text('KHÁM PHÁ NGAY ➔', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: const Text('KHÁM PHÁ NGAY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                             ),
                           ],
                         ),
@@ -2164,7 +2123,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 4. BOOK CARD WIDGET VỚI HIỆU ỨNG ĐỔ BÓNG NỔI 3D SANG TRỌNG
   Widget _buildBookCard(Book book) {
     return Container(
       decoration: BoxDecoration(
@@ -2251,7 +2209,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 10),
-
             if (_isAdmin) ...[
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -2301,7 +2258,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 5. PAGINATION CONTROL [1] [2] [»]
   Widget _buildPaginationBar(int totalPages) {
     if (totalPages <= 1) return const SizedBox(height: 20);
 
@@ -2327,12 +2283,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(6),
                     boxShadow: _currentPage == i
                         ? [
-                            BoxShadow(
-                              color: const Color(0xFF42A5F5).withValues(alpha: 0.3),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
+                      BoxShadow(
+                        color: const Color(0xFF42A5F5).withValues(alpha: 0.3),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
                         : [],
                   ),
                   child: Text(
@@ -2385,7 +2341,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final crossAxisCount = isWideScreen ? 4 : 2;
 
     final user = FirebaseAuth.instance.currentUser;
-    final borrowsStream = (! _isAdmin && user != null)
+    final borrowsStream = (!_isAdmin && user != null)
         ? FirebaseFirestore.instance.collection('borrows').where('userId', isEqualTo: user.uid).snapshots()
         : null;
 
@@ -2407,38 +2363,33 @@ class _HomeScreenState extends State<HomeScreen> {
           backgroundColor: _creamBg,
           floatingActionButton: _isAdmin
               ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FloatingActionButton.small(
-                      heroTag: 'qr_fab',
-                      onPressed: _showQrScannerModal,
-                      backgroundColor: _brownDark,
-                      foregroundColor: Colors.white,
-                      child: const Icon(Icons.qr_code_scanner_rounded),
-                    ),
-                    const SizedBox(height: 8),
-                    FloatingActionButton.extended(
-                      heroTag: 'add_fab',
-                      onPressed: () => _showBookDialog(),
-                      backgroundColor: _brownMain,
-                      foregroundColor: Colors.white,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Thêm Sách'),
-                    ),
-                  ],
-                )
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FloatingActionButton.small(
+                heroTag: 'qr_fab',
+                onPressed: _showQrScannerModal,
+                backgroundColor: _brownDark,
+                foregroundColor: Colors.white,
+                child: const Icon(Icons.qr_code_scanner_rounded),
+              ),
+              const SizedBox(height: 8),
+              FloatingActionButton.extended(
+                heroTag: 'add_fab',
+                onPressed: () => _showBookDialog(),
+                backgroundColor: _brownMain,
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add),
+                label: const Text('Thêm Sách'),
+              ),
+            ],
+          )
               : null,
           body: Column(
             children: [
-              // 1. Top Header Bar
               _buildTopHeader(context, isWideScreen, activeBorrowCount),
               const Divider(height: 1, color: _borderBrown),
-
-              // 2. Category Filter Chips
               _buildCategoryChips(),
               const Divider(height: 1, color: _borderBrown),
-
-              // 3. Body Content (Grid + Banner + Pagination)
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance.collection('books').snapshots(),
@@ -2455,7 +2406,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         .map((doc) => Book.fromMap(doc.data() as Map<String, dynamic>, doc.id))
                         .toList();
 
-                    // Lọc sách theo từ khóa tìm kiếm và Thể loại
                     final filteredBooks = allBooks.where((book) {
                       final matchesSearch = book.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                           book.author.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -2464,7 +2414,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       return matchesSearch && matchesCategory;
                     }).toList();
 
-                    // Tính toán Phân Trang (Tối đa 8 đầu sách / trang)
                     final totalBooks = filteredBooks.length;
                     final totalPages = (totalBooks / _itemsPerPage).ceil();
 
@@ -2482,9 +2431,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           constraints: const BoxConstraints(maxWidth: 1100),
                           child: Column(
                             children: [
-                              // CAROUSEL HERO BANNER LỚN
                               _buildHomeCarouselBanner(allBooks),
-
                               if (pageBooks.isEmpty)
                                 const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 60),
@@ -2506,11 +2453,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     itemBuilder: (context, index) => _buildBookCard(pageBooks[index]),
                                   ),
                                 ),
-
-                              // Phân Trang [1] [2] [»]
                               _buildPaginationBar(totalPages),
-
-                              // Footer
                               _buildFooter(),
                             ],
                           ),
