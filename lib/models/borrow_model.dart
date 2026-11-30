@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class BorrowRecord {
   final String id;
+  final String orderCode; // Mã đơn riêng (ví dụ: DH-84920)
   final String userId;
   final String bookId;
   final String bookTitle;
@@ -26,8 +28,13 @@ class BorrowRecord {
   final String deliveryAddress;
   final String orderStatus; // 'Đã tiếp nhận', 'Đã bàn giao DVVC', 'Đã giao', 'Đã trả'
 
+  // Complaint Fields
+  final bool hasComplaint;
+  final String complaintStatus; // 'Đã tiếp nhận', 'Đang xử lý', 'Đã xử lý', 'Từ chối xử lý'
+
   BorrowRecord({
     required this.id,
+    required this.orderCode,
     required this.userId,
     required this.bookId,
     required this.bookTitle,
@@ -47,6 +54,8 @@ class BorrowRecord {
     this.receiverPhone = '',
     this.deliveryAddress = '',
     this.orderStatus = 'Đã tiếp nhận',
+    this.hasComplaint = false,
+    this.complaintStatus = '',
   });
 
   // Tính số ngày trễ hạn
@@ -97,8 +106,13 @@ class BorrowRecord {
 
     final rName = data['receiverName']?.toString() ?? data['studentName']?.toString() ?? '';
 
+    final codeFromData = data['orderCode']?.toString().trim() ?? '';
+    final defaultCode = 'DH-${documentId.substring(0, min(6, documentId.length)).toUpperCase()}';
+    final orderCode = codeFromData.isNotEmpty ? codeFromData : defaultCode;
+
     return BorrowRecord(
       id: documentId,
+      orderCode: orderCode,
       userId: data['userId']?.toString() ?? '',
       bookId: data['bookId']?.toString() ?? '',
       bookTitle: data['bookTitle']?.toString() ?? '',
@@ -118,11 +132,14 @@ class BorrowRecord {
       receiverPhone: data['receiverPhone']?.toString() ?? '',
       deliveryAddress: data['deliveryAddress']?.toString() ?? '',
       orderStatus: data['orderStatus']?.toString() ?? defaultOrderStatus,
+      hasComplaint: data['hasComplaint'] == true,
+      complaintStatus: data['complaintStatus']?.toString() ?? '',
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
+      'orderCode': orderCode,
       'userId': userId,
       'bookId': bookId,
       'bookTitle': bookTitle,
@@ -142,6 +159,87 @@ class BorrowRecord {
       'receiverPhone': receiverPhone,
       'deliveryAddress': deliveryAddress,
       'orderStatus': orderStatus,
+      'hasComplaint': hasComplaint,
+      'complaintStatus': complaintStatus,
+    };
+  }
+}
+
+class ComplaintRecord {
+  final String id;
+  final String orderId;
+  final String orderCode;
+  final String userId;
+  final String userName;
+  final String userPhone; // Số điện thoại khách hàng
+  final String bookTitle;
+  final int bookQuantity;
+  final String category; // 'Sách hư', 'Sai sách', 'Khác'
+  final String description;
+  final String imageUrl;
+  final String status; // 'Đã tiếp nhận', 'Đang xử lý', 'Đã xử lý', 'Từ chối xử lý'
+  final DateTime createdAt;
+
+  ComplaintRecord({
+    required this.id,
+    required this.orderId,
+    required this.orderCode,
+    required this.userId,
+    required this.userName,
+    this.userPhone = '',
+    required this.bookTitle,
+    required this.bookQuantity,
+    required this.category,
+    required this.description,
+    this.imageUrl = '',
+    this.status = 'Đã tiếp nhận',
+    required this.createdAt,
+  });
+
+  factory ComplaintRecord.fromMap(Map<String, dynamic> data, String documentId) {
+    DateTime parseDate(dynamic val) {
+      if (val is Timestamp) return val.toDate();
+      if (val is DateTime) return val;
+      if (val is int) return DateTime.fromMillisecondsSinceEpoch(val);
+      if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
+      return DateTime.now();
+    }
+
+    final phone = data['userPhone']?.toString().isNotEmpty == true
+        ? data['userPhone'].toString()
+        : (data['receiverPhone']?.toString() ?? '');
+
+    return ComplaintRecord(
+      id: documentId,
+      orderId: data['orderId']?.toString() ?? '',
+      orderCode: data['orderCode']?.toString() ?? '',
+      userId: data['userId']?.toString() ?? '',
+      userName: data['userName']?.toString() ?? 'Khách hàng',
+      userPhone: phone,
+      bookTitle: data['bookTitle']?.toString() ?? 'Chưa xác định',
+      bookQuantity: (data['bookQuantity'] is num) ? (data['bookQuantity'] as num).toInt() : 1,
+      category: data['category']?.toString() ?? 'Khác',
+      description: data['description']?.toString() ?? '',
+      imageUrl: data['imageUrl']?.toString() ?? '',
+      status: data['status']?.toString() ?? 'Đã tiếp nhận',
+      createdAt: parseDate(data['createdAt']),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'orderId': orderId,
+      'orderCode': orderCode,
+      'userId': userId,
+      'userName': userName,
+      'userPhone': userPhone,
+      'bookTitle': bookTitle,
+      'bookQuantity': bookQuantity,
+      'category': category,
+      'description': description,
+      'imageUrl': imageUrl,
+      'status': status,
+      'createdAt': Timestamp.fromDate(createdAt),
     };
   }
 }
