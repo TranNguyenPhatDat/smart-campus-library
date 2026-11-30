@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _searchQuery = '';
   String _selectedCategory = 'Tất cả';
-  final List<String> _categories = [
+  List<String> _categories = [
     'Tất cả',
     'Phân tích kinh tế',
     'Văn học',
@@ -55,17 +56,59 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _textMuted = Color(0xFF795548);    // Muted Brown Text
   static const _accentGreen = Color(0xFF4CAF50);  // Green Highlight for Chips
 
+  StreamSubscription<QuerySnapshot>? _categoriesSubscription;
+
   @override
   void initState() {
     super.initState();
     _loadUserProfile();
+    _listenToCategories();
   }
 
   @override
   void dispose() {
+    _categoriesSubscription?.cancel();
     _searchController.dispose();
     _bannerPageController.dispose();
     super.dispose();
+  }
+
+  void _listenToCategories() {
+    _categoriesSubscription = FirebaseFirestore.instance
+        .collection('categories')
+        .snapshots()
+        .listen((snapshot) {
+      if (!mounted) return;
+      final defaultList = [
+        'Tất cả',
+        'Phân tích kinh tế',
+        'Văn học',
+        'Học Ngoại Ngữ',
+        'Tâm lí',
+        'Khoa học kỹ thuật',
+        'CNTT',
+        'Kinh tế',
+      ];
+
+      final dbCategories = snapshot.docs
+          .map((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return data['name']?.toString() ?? doc.id;
+          })
+          .where((name) => name.trim().isNotEmpty)
+          .toList();
+
+      final merged = <String>[];
+      for (final cat in [...defaultList, ...dbCategories]) {
+        if (!merged.any((c) => c.toLowerCase() == cat.toLowerCase())) {
+          merged.add(cat);
+        }
+      }
+
+      setState(() {
+        _categories = merged;
+      });
+    });
   }
 
   Future<void> _loadUserProfile() async {
@@ -146,16 +189,518 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Thêm Thể Loại Sách Mới
+  void _showAddCategoryDialog({Function(String)? onCategoryAdded}) {
+    final catController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.category, color: _brownMain),
+            SizedBox(width: 8),
+            Text('Thêm Thể Loại Sách Mới', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textDark)),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Nhập tên thể loại sách bạn muốn bổ sung vào hệ thống:',
+                style: TextStyle(fontSize: 13, color: _textMuted),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: catController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Tên thể loại *',
+                  hintText: 'Ví dụ: Kỹ Năng Sống, Lịch Sử...',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _brownMain, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Hủy', style: TextStyle(color: _textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _brownMain,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () async {
+              final newCat = catController.text.trim();
+              if (newCat.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Vui lòng nhập tên thể loại!'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+              if (_categories.any((c) => c.toLowerCase() == newCat.toLowerCase())) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Thể loại này đã tồn tại!'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+
+              try {
+                await FirebaseFirestore.instance.collection('categories').doc(newCat).set({
+                  'name': newCat,
+                  'createdAt': FieldValue.serverTimestamp(),
+                });
+                if (!mounted) return;
+                setState(() {
+                  if (!_categories.contains(newCat)) {
+                    _categories.add(newCat);
+                  }
+                });
+                Navigator.pop(ctx);
+                if (onCategoryAdded != null) {
+                  onCategoryAdded(newCat);
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Đã thêm thể loại "$newCat" thành công!'), backgroundColor: Colors.green),
+                );
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Lỗi thêm thể loại: $e'), backgroundColor: Colors.redAccent),
+                  );
+                }
+              }
+            },
+            child: const Text('Thêm Mới'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Xóa thể loại sách
+  Future<void> _deleteCategory(String categoryName, List<Book> allBooks, VoidCallback onSuccess) async {
+    final count = allBooks.where((b) => b.category.toLowerCase() == categoryName.toLowerCase()).length;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('Xác nhận xóa thể loại', style: TextStyle(fontWeight: FontWeight.bold, color: _textDark)),
+        content: Text(
+          count > 0
+              ? 'Thể loại "$categoryName" đang có $count đầu sách. Bạn có chắc chắn muốn xóa thể loại này không?'
+              : 'Bạn có chắc chắn muốn xóa thể loại "$categoryName" không?',
+          style: const TextStyle(fontSize: 14, color: _textDark),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy', style: TextStyle(color: _textMuted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('categories').doc(categoryName).delete();
+      if (!mounted) return;
+      setState(() {
+        _categories.removeWhere((c) => c.toLowerCase() == categoryName.toLowerCase());
+        if (_selectedCategory.toLowerCase() == categoryName.toLowerCase()) {
+          _selectedCategory = 'Tất cả';
+        }
+      });
+      onSuccess();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đã xóa thể loại "$categoryName"!'), backgroundColor: Colors.green),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi xóa thể loại: $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  // Chỉnh sửa tên thể loại sách
+  Future<void> _editCategoryName(String oldName, List<Book> allBooks, VoidCallback onSuccess) async {
+    final editController = TextEditingController(text: oldName);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.edit, color: _brownMain),
+            SizedBox(width: 8),
+            Text('Đổi Tên Thể Loại Sách', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textDark)),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Nhập tên mới cho thể loại sách này:',
+                style: TextStyle(fontSize: 13, color: _textMuted),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: editController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Tên thể loại mới *',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _brownMain, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, null),
+            child: const Text('Hủy', style: TextStyle(color: _textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _brownMain,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              final val = editController.text.trim();
+              if (val.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Tên thể loại không được để trống!'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+              if (val.toLowerCase() != oldName.toLowerCase() &&
+                  _categories.any((c) => c.toLowerCase() == val.toLowerCase())) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Tên thể loại này đã tồn tại!'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+              Navigator.pop(ctx, val);
+            },
+            child: const Text('Lưu Thay Đổi'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName == null || newName.trim().isEmpty || newName.trim() == oldName) return;
+
+    final trimmedNewName = newName.trim();
+
+    try {
+      // 1. Tạo document thể loại mới trong Firestore
+      await FirebaseFirestore.instance.collection('categories').doc(trimmedNewName).set({
+        'name': trimmedNewName,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Xóa document thể loại cũ
+      await FirebaseFirestore.instance.collection('categories').doc(oldName).delete();
+
+      // 3. Cập nhật tên thể loại cho các cuốn sách thuộc thể loại này trong Firestore
+      final booksToUpdate = allBooks.where((b) =>
+          b.categories.any((c) => c.toLowerCase() == oldName.toLowerCase()) ||
+          b.category.toLowerCase().contains(oldName.toLowerCase())
+      ).toList();
+
+      for (final book in booksToUpdate) {
+        final updatedCategories = book.categories.map((c) {
+          return c.toLowerCase() == oldName.toLowerCase() ? trimmedNewName : c;
+        }).toList();
+
+        await FirebaseFirestore.instance.collection('books').doc(book.id).update({
+          'category': updatedCategories.join(', '),
+          'categories': updatedCategories,
+        });
+      }
+
+      if (!mounted) return;
+      setState(() {
+        final idx = _categories.indexWhere((c) => c.toLowerCase() == oldName.toLowerCase());
+        if (idx != -1) {
+          _categories[idx] = trimmedNewName;
+        }
+        if (_selectedCategory.toLowerCase() == oldName.toLowerCase()) {
+          _selectedCategory = trimmedNewName;
+        }
+      });
+
+      onSuccess();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Đã đổi tên thể loại từ "$oldName" thành "$trimmedNewName"!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi cập nhật tên thể loại: $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  // Giao diện Quản Lý Thể Loại Sách (Admin)
+  void _showCategoryManagementDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final categoriesWithoutAll = _categories.where((c) => c != 'Tất cả').toList();
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.category_rounded, color: _brownMain),
+                    SizedBox(width: 8),
+                    Text(
+                      '🏷️ Quản Lý Thể Loại Sách',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _textDark),
+                    ),
+                  ],
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brownMain,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    _showAddCategoryDialog(
+                      onCategoryAdded: (_) {
+                        setDialogState(() {});
+                      },
+                    );
+                  },
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: const Text('Thêm Thể Loại Sách', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 680,
+              height: 520,
+              child: StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('books').snapshots(),
+                builder: (context, snapshot) {
+                  final allBooks = snapshot.hasData
+                      ? snapshot.data!.docs
+                          .map((doc) => Book.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+                          .toList()
+                      : <Book>[];
+
+                  if (categoriesWithoutAll.isEmpty) {
+                    return const Center(child: Text('Chưa có thể loại sách nào.', style: TextStyle(color: _textMuted)));
+                  }
+
+                  return ListView.builder(
+                    itemCount: categoriesWithoutAll.length,
+                    itemBuilder: (context, index) {
+                      final cat = categoriesWithoutAll[index];
+                      final categoryBooks = allBooks.where((b) =>
+                          b.categories.any((c) => c.toLowerCase() == cat.toLowerCase()) ||
+                          b.category.toLowerCase().contains(cat.toLowerCase())
+                      ).toList();
+
+                      return Card(
+                        margin: const EdgeInsets.symmetric(vertical: 6),
+                        color: _creamBg,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: _borderBrown),
+                        ),
+                        child: ExpansionTile(
+                          leading: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: _brownSoft,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.bookmark_rounded, color: _brownMain, size: 20),
+                          ),
+                          title: Text(
+                            cat,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _textDark),
+                          ),
+                          subtitle: Text(
+                            '${categoryBooks.length} đầu sách',
+                            style: const TextStyle(fontSize: 12, color: _textMuted),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, color: _brownMain, size: 20),
+                                tooltip: 'Sửa tên thể loại',
+                                onPressed: () => _editCategoryName(cat, allBooks, () => setDialogState(() {})),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+                                tooltip: 'Xóa thể loại này',
+                                onPressed: () => _deleteCategory(cat, allBooks, () => setDialogState(() {})),
+                              ),
+                              const Icon(Icons.expand_more_rounded, color: _textMuted),
+                            ],
+                          ),
+                          children: [
+                            Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(12),
+                              child: categoryBooks.isEmpty
+                                  ? Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text('Chưa có sách nào thuộc thể loại này.', style: TextStyle(fontStyle: FontStyle.italic, color: _textMuted, fontSize: 13)),
+                                        TextButton.icon(
+                                          onPressed: () {
+                                            Navigator.pop(dialogContext);
+                                            _showBookDialog(initialCategory: cat);
+                                          },
+                                          icon: const Icon(Icons.add, size: 16),
+                                          label: const Text('Thêm sách mới'),
+                                        ),
+                                      ],
+                                    )
+                                  : Column(
+                                      children: categoryBooks.map((book) {
+                                        return Container(
+                                          margin: const EdgeInsets.symmetric(vertical: 4),
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: _creamBg,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: _borderBrown.withValues(alpha: 0.5)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(6),
+                                                child: Container(
+                                                  width: 40,
+                                                  height: 50,
+                                                  color: Colors.white,
+                                                  child: _buildCoverImageWidget(book.coverImage),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      book.title,
+                                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                    Text(
+                                                      'Tác giả: ${book.author} | Kho: ${book.availableCopies} | ${_currencyFormat.format(book.pricePerDay)}/ngày',
+                                                      style: const TextStyle(fontSize: 11, color: _textMuted),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                  side: const BorderSide(color: _brownLight),
+                                                ),
+                                                onPressed: () {
+                                                  Navigator.pop(dialogContext);
+                                                  _showBookDialog(book: book);
+                                                },
+                                                icon: const Icon(Icons.edit, size: 14, color: _brownMain),
+                                                label: const Text('Sửa', style: TextStyle(fontSize: 11, color: _brownMain)),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Đóng', style: TextStyle(color: _textMuted)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   // Quản lý Sách (Thêm / Sửa / Xóa + Thiết lập Giá Thuê/Ngày) dành riêng cho Admin
-  void _showBookDialog({Book? book}) {
+  void _showBookDialog({Book? book, String? initialCategory}) {
     final titleController = TextEditingController(text: book?.title ?? '');
     final authorController = TextEditingController(text: book?.author ?? '');
-    final categoryController = TextEditingController(text: book?.category ?? 'CNTT');
     final locationController = TextEditingController(text: book?.location ?? '');
     final copiesController = TextEditingController(text: book?.availableCopies.toString() ?? '5');
     final priceController = TextEditingController(text: book?.pricePerDay.toString() ?? '5000');
     final descController = TextEditingController(text: book?.description ?? '');
     final imageController = TextEditingController(text: book?.coverImage ?? '');
+
+    // Khởi tạo danh sách các thể loại đã chọn
+    List<String> selectedCategories = [];
+    if (book != null) {
+      selectedCategories = List<String>.from(book.categories);
+    } else if (initialCategory != null && initialCategory.isNotEmpty) {
+      selectedCategories = [initialCategory];
+    } else {
+      selectedCategories = [_categories.length > 1 ? _categories[1] : 'CNTT'];
+    }
 
     String imageType = book?.coverImage.startsWith('data:image') == true ? 'base64' : 'url';
 
@@ -196,9 +741,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           content: SingleChildScrollView(
             child: SizedBox(
-              width: 480,
+              width: 500,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
                     controller: titleController,
@@ -209,25 +755,106 @@ class _HomeScreenState extends State<HomeScreen> {
                     controller: authorController,
                     decoration: const InputDecoration(labelText: 'Tác giả *'),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
+
+                  // Khối Chọn Nhiều Thể Loại
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Thể loại sách (có thể chọn nhiều) *',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark),
+                      ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 0)),
+                        onPressed: () {
+                          _showAddCategoryDialog(
+                            onCategoryAdded: (newCat) {
+                              setDialogState(() {
+                                if (!selectedCategories.contains(newCat)) {
+                                  selectedCategories.add(newCat);
+                                }
+                              });
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.add, size: 16, color: _brownMain),
+                        label: const Text('Thêm thể loại mới', style: TextStyle(fontSize: 12, color: _brownMain, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: _creamBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _borderBrown),
+                    ),
+                    child: Builder(
+                      builder: (context) {
+                        final allOptions = _categories.where((c) => c != 'Tất cả').toList();
+                        for (final sc in selectedCategories) {
+                          if (!allOptions.contains(sc)) {
+                            allOptions.add(sc);
+                          }
+                        }
+
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: allOptions.map((catName) {
+                            final isSelected = selectedCategories.contains(catName);
+                            return FilterChip(
+                              selected: isSelected,
+                              label: Text(
+                                catName,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                  color: isSelected ? _brownDark : _textDark,
+                                ),
+                              ),
+                              selectedColor: const Color(0xFFE8F5E9),
+                              backgroundColor: Colors.white,
+                              checkmarkColor: _accentGreen,
+                              side: BorderSide(
+                                color: isSelected ? _accentGreen : _borderBrown,
+                                width: isSelected ? 1.5 : 1.0,
+                              ),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              onSelected: (bool selected) {
+                                setDialogState(() {
+                                  if (selected) {
+                                    if (!selectedCategories.contains(catName)) {
+                                      selectedCategories.add(catName);
+                                    }
+                                  } else {
+                                    if (selectedCategories.length > 1) {
+                                      selectedCategories.remove(catName);
+                                    } else {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Sách phải có ít nhất 1 thể loại!'),
+                                          backgroundColor: Colors.orange,
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                });
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _categories.contains(categoryController.text)
-                              ? categoryController.text
-                              : 'CNTT',
-                          decoration: const InputDecoration(labelText: 'Thể loại'),
-                          items: _categories
-                              .where((c) => c != 'Tất cả')
-                              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) categoryController.text = val;
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
                           controller: copiesController,
@@ -235,23 +862,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           decoration: const InputDecoration(labelText: 'Số lượng kho *'),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
+                      const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
                           controller: priceController,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(labelText: 'Giá thuê / 1 ngày (VNĐ) *'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: locationController,
-                          decoration: const InputDecoration(labelText: 'Vị trí kệ sách'),
                         ),
                       ),
                     ],
@@ -326,10 +942,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   return;
                 }
 
+                if (selectedCategories.isEmpty) {
+                  selectedCategories = ['Khác'];
+                }
+
                 final bookData = {
                   'title': title,
                   'author': author,
-                  'category': categoryController.text,
+                  'category': selectedCategories.join(', '),
+                  'categories': selectedCategories,
                   'location': locationController.text.trim(),
                   'availableCopies': copies,
                   'pricePerDay': pricePerDay,
@@ -812,6 +1433,141 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // FOOTER LIÊN HỆ DƯỚI CÙNG TRANG WEB
+  Widget _buildFooter() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 40),
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+      decoration: const BoxDecoration(
+        color: _brownDark,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Column(
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.start,
+                spacing: 40,
+                runSpacing: 24,
+                children: [
+                  // Cột 1: Giới thiệu MiniBook
+                  SizedBox(
+                    width: 320,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              padding: const EdgeInsets.all(2),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: Image.asset('assets/images/logothietbididong.jpg', fit: BoxFit.contain),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Text(
+                              'MiniBook!',
+                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.5),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Hệ thống thư viện mượn sách thông minh và tra cứu tài liệu học tập trực tuyến dành cho học sinh, sinh viên và giảng viên.',
+                          style: TextStyle(fontSize: 12.5, color: Color(0xFFD7CCC8), height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Cột 2: Thông tin liên hệ
+                  SizedBox(
+                    width: 380,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '📞 THÔNG TIN LIÊN HỆ & HỖ TRỢ',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 0.5),
+                        ),
+                        const SizedBox(height: 12),
+                        const Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.location_on_rounded, size: 18, color: Color(0xFFFFCC80)),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Địa chỉ: Đường Phạm Hữu Lầu, Phường 6, TP. Cao Lãnh, Đồng Tháp',
+                                style: TextStyle(fontSize: 12.5, color: Color(0xFFD7CCC8)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Row(
+                          children: [
+                            Icon(Icons.phone_rounded, size: 18, color: Color(0xFFFFCC80)),
+                            SizedBox(width: 8),
+                            Text(
+                              'Số điện thoại / Hotline: 0987.654.321',
+                              style: TextStyle(fontSize: 12.5, color: Color(0xFFD7CCC8)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Row(
+                          children: [
+                            Icon(Icons.email_rounded, size: 18, color: Color(0xFFFFCC80)),
+                            SizedBox(width: 8),
+                            Text(
+                              'Email / Gmail: contact.minibook@gmail.com',
+                              style: TextStyle(fontSize: 12.5, color: Color(0xFFD7CCC8)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        const Row(
+                          children: [
+                            Icon(Icons.facebook_rounded, size: 18, color: Color(0xFFFFCC80)),
+                            SizedBox(width: 8),
+                            Text(
+                              'Facebook: facebook.com/minibook.library',
+                              style: TextStyle(fontSize: 12.5, color: Color(0xFFD7CCC8)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Divider(color: Color(0xFF5D4037), height: 1),
+              const SizedBox(height: 16),
+              const Text(
+                '© 2026 MiniBook Smart Library System. Bản quyền thuộc về MiniBook Campus.',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFFA1887F)),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // 1. TOP HEADER
   Widget _buildTopHeader(BuildContext context, bool isWideScreen, int activeBorrowCount) {
     return Container(
@@ -830,7 +1586,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // Logo
+              // Logo & App Title
               Container(
                 width: 44,
                 height: 44,
@@ -855,7 +1611,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              // App Title & Tagline
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -874,13 +1629,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const Spacer(),
-              if (isWideScreen) ...[
-                TextButton(
-                  onPressed: () {},
-                  child: const Text('Liên hệ', style: TextStyle(color: _textMuted, fontSize: 13)),
+
+              // THANH TÌM KIẾM ĐẶT Ở GIỮA
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 380),
+                      child: SizedBox(
+                        height: 38,
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (val) {
+                            setState(() {
+                              _searchQuery = val.trim();
+                              _currentPage = 1;
+                            });
+                          },
+                          style: const TextStyle(fontSize: 13),
+                          decoration: InputDecoration(
+                            hintText: '🔍 Tìm kiếm tên sách, tác giả...',
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                            suffixIcon: const Icon(Icons.search, size: 18, color: _brownMuted),
+                            filled: true,
+                            fillColor: _creamBg,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
+                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _brownMain, width: 1.5)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 8),
+              ),
+
+              if (isWideScreen) ...[
                 PopupMenuButton<String>(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -918,7 +1703,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
               ],
               
               if (_isAdmin) ...[
@@ -940,6 +1725,44 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: const Icon(Icons.local_shipping_outlined, size: 18),
                   label: const Text(
                     '📦 Quản Lý Đơn Hàng',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brownLight,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    elevation: 2,
+                    shadowColor: _brownLight.withValues(alpha: 0.3),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () => _showCategoryManagementDialog(),
+                  icon: const Icon(Icons.category_outlined, size: 18),
+                  label: const Text(
+                    '🏷️ Quản Lý Thể Loại',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber.shade900,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: true)),
+                    );
+                  },
+                  icon: const Icon(Icons.gavel_rounded, size: 18),
+                  label: const Text(
+                    '⚠️ Quản Lý Khiếu Nại',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
@@ -992,32 +1815,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
-
-              const SizedBox(width: 10),
-              SizedBox(
-                width: isWideScreen ? 180 : 120,
-                height: 38,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val.trim();
-                      _currentPage = 1;
-                    });
-                  },
-                  style: const TextStyle(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Nhập tên sách...',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                    suffixIcon: const Icon(Icons.search, size: 18, color: _brownMuted),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: _borderBrown)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: _borderBrown)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: _brownMain)),
-                  ),
-                ),
-              ),
             ],
           ),
         ],
@@ -1576,27 +2373,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  // 6. FOOTER
-  Widget _buildFooter() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      color: Colors.white,
-      child: Column(
-        children: [
-          const Text(
-            'Copyright © TopCode.vn',
-            style: TextStyle(color: Colors.grey, fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Copyright © 2026 MiniBook',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-          ),
         ],
       ),
     );
