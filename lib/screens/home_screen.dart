@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../models/book_model.dart';
 import '../models/borrow_model.dart';
 import 'my_borrows_screen.dart';
+import 'complaint_management_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1320,7 +1321,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   final batch = firestore.batch();
 
                   final borrowRef = firestore.collection('borrows').doc();
+                  final newOrderCode = 'DH-${borrowRef.id.substring(0, 6).toUpperCase()}';
                   batch.set(borrowRef, {
+                    'orderCode': newOrderCode,
                     'bookId': book.id,
                     'bookTitle': book.title,
                     'userId': user.uid,
@@ -1339,6 +1342,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     'lateFeePerDay': 10000,
                     'isPaid': false,
                     'paymentMethod': 'Chưa thanh toán',
+                    'bookQuantity': 1,
                   });
 
                   final bookRef = firestore.collection('books').doc(book.id);
@@ -1832,7 +1836,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     elevation: 2,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () => showAdminComplaintsDialog(context),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ComplaintManagementScreen()),
+                    );
+                  },
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   label: const Text(
                     'Quản Lý Khiếu Nại',

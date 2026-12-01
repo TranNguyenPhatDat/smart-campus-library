@@ -31,6 +31,10 @@ class BorrowRecord {
   // Complaint Fields
   final bool hasComplaint;
   final String complaintStatus; // 'Đã tiếp nhận', 'Đang xử lý', 'Đã xử lý', 'Từ chối xử lý'
+  final String complaintCategory;
+  final String complaintDescription;
+  final String complaintImage;
+  final int bookQuantity;
 
   BorrowRecord({
     required this.id,
@@ -56,6 +60,10 @@ class BorrowRecord {
     this.orderStatus = 'Đã tiếp nhận',
     this.hasComplaint = false,
     this.complaintStatus = '',
+    this.complaintCategory = '',
+    this.complaintDescription = '',
+    this.complaintImage = '',
+    this.bookQuantity = 1,
   });
 
   // Tính số ngày trễ hạn
@@ -134,6 +142,10 @@ class BorrowRecord {
       orderStatus: data['orderStatus']?.toString() ?? defaultOrderStatus,
       hasComplaint: data['hasComplaint'] == true,
       complaintStatus: data['complaintStatus']?.toString() ?? '',
+      complaintCategory: data['complaintCategory']?.toString() ?? '',
+      complaintDescription: data['complaintDescription']?.toString() ?? '',
+      complaintImage: data['complaintImage']?.toString() ?? '',
+      bookQuantity: parseInt(data['bookQuantity'], 1),
     );
   }
 
@@ -161,6 +173,10 @@ class BorrowRecord {
       'orderStatus': orderStatus,
       'hasComplaint': hasComplaint,
       'complaintStatus': complaintStatus,
+      'complaintCategory': complaintCategory,
+      'complaintDescription': complaintDescription,
+      'complaintImage': complaintImage,
+      'bookQuantity': bookQuantity,
     };
   }
 }
