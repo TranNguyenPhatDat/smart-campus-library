@@ -1072,17 +1072,19 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                   const SizedBox(width: 8),
                 ],
 
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _brownEspresso,
-                    side: const BorderSide(color: _brownBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                if (!widget.isAdmin) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _brownEspresso,
+                      side: const BorderSide(color: _brownBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => _showQrModal(record),
+                    icon: const Icon(Icons.qr_code_rounded, size: 17),
+                    label: const Text('Mã QR', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ),
-                  onPressed: () => _showQrModal(record),
-                  icon: const Icon(Icons.qr_code_rounded, size: 17),
-                  label: const Text('Mã QR', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
 
                 if (!widget.isAdmin) ...[
                   if (record.isPaid)
