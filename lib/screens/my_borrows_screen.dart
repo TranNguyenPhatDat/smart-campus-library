@@ -909,213 +909,7 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
 
   // Giao diện Quản Lý Khiếu Nại dành cho Admin
   void _showAdminComplaintsDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.gavel_rounded, color: _brownMain),
-            SizedBox(width: 8),
-            Text(
-              '⚠️ Quản Lý Khiếu Nại Đơn Thuê (Admin)',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _textDark),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 720,
-          height: 540,
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('complaints')
-                .orderBy('createdAt', descending: true)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(child: Text('Lỗi tải dữ liệu khiếu nại: ${snapshot.error}'));
-              }
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: _brownMain));
-              }
-
-              final docs = snapshot.data!.docs;
-              if (docs.isEmpty) {
-                return const Center(
-                  child: Text('Hiện chưa có đơn khiếu nại nào từ khách hàng.', style: TextStyle(color: _textMuted)),
-                );
-              }
-
-              final complaints = docs
-                  .map((doc) => ComplaintRecord.fromMap(doc.data() as Map<String, dynamic>, doc.id))
-                  .toList();
-
-              return ListView.builder(
-                itemCount: complaints.length,
-                itemBuilder: (context, index) {
-                  final complaint = complaints[index];
-
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    color: const Color(0xFFFAF8F5),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: _borderBrown),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: _brownMain,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'Mã đơn: ${complaint.orderCode}',
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5),
-                                ),
-                              ),
-                              _buildComplaintStatusBadge(complaint.status),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('👤 Khách hàng: ${complaint.userName}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _textDark)),
-                                    const SizedBox(height: 4),
-                                    Text('📞 SĐT liên hệ: ${complaint.userPhone.isNotEmpty ? complaint.userPhone : 'Chưa có SĐT'}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _brownMain)),
-                                    const SizedBox(height: 4),
-                                    Text('📚 Sách thuê: ${complaint.bookTitle} (Số lượng: ${complaint.bookQuantity})', style: const TextStyle(fontSize: 13, color: _textDark)),
-                                    const SizedBox(height: 4),
-                                    Text('🏷️ Phân loại khiếu nại: ${complaint.category}', style: const TextStyle(fontSize: 12.5, color: _brownDark, fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: _borderBrown),
-                                      ),
-                                      child: Text(
-                                        '💬 Nội dung: "${complaint.description}"',
-                                        style: const TextStyle(fontSize: 12.5, color: _textDark, fontStyle: FontStyle.italic),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (complaint.imageUrl.isNotEmpty) ...[
-                                const SizedBox(width: 12),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    width: 80,
-                                    height: 90,
-                                    color: Colors.white,
-                                    child: complaint.imageUrl.startsWith('data:image')
-                                        ? Image.memory(base64Decode(complaint.imageUrl.split(',').last), fit: BoxFit.cover)
-                                        : Image.network(complaint.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              const Text('Phương án giải quyết: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: _textDark)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: _brownMain),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: complaint.status,
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: _textDark),
-                                    items: const [
-                                      DropdownMenuItem(value: 'Đã tiếp nhận', child: Text('📦 Đã tiếp nhận')),
-                                      DropdownMenuItem(value: 'Đang xử lý', child: Text('⏳ Đang xử lý')),
-                                      DropdownMenuItem(value: 'Đã xử lý', child: Text('✅ Đã xử lý')),
-                                      DropdownMenuItem(value: 'Từ chối xử lý', child: Text('❌ Từ chối xử lý')),
-                                    ],
-                                    onChanged: (newStatus) async {
-                                      if (newStatus == null || newStatus == complaint.status) return;
-
-                                      try {
-                                        await FirebaseFirestore.instance
-                                            .collection('complaints')
-                                            .doc(complaint.id)
-                                            .update({'status': newStatus});
-
-                                        if (complaint.orderId.isNotEmpty) {
-                                          await FirebaseFirestore.instance
-                                              .collection('borrows')
-                                              .doc(complaint.orderId)
-                                              .update({
-                                            'hasComplaint': true,
-                                            'complaintStatus': newStatus,
-                                          });
-                                        }
-
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text('Đã chuyển trạng thái khiếu nại thành "$newStatus"!'),
-                                              backgroundColor: Colors.green,
-                                            ),
-                                          );
-                                        }
-                                      } catch (e) {
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(content: Text('Lỗi cập nhật: $e'), backgroundColor: Colors.redAccent),
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Đóng', style: TextStyle(color: _textMuted)),
-          ),
-        ],
-      ),
-    );
+    showAdminComplaintsDialog(context);
   }
 
   Widget _buildBorrowCard(BorrowRecord record) {
@@ -1220,7 +1014,12 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('📍 Địa chỉ giao: $deliveryAddr', style: const TextStyle(fontSize: 11.5, color: _textDark)),
+                  Text(
+                    deliveryAddr == 'Nhận trực tiếp tại quầy'
+                        ? '🏪 Nơi nhận: Nhận trực tiếp tại quầy'
+                        : '📍 Địa chỉ giao tận nơi: $deliveryAddr',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: _textDark),
+                  ),
                 ],
               ),
             ),
@@ -1355,19 +1154,6 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                   ),
                   const SizedBox(width: 8),
                 ],
-
-                // Nút Mã QR
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _brownMain,
-                    side: const BorderSide(color: _borderBrown),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  onPressed: () => _showQrModal(record),
-                  icon: const Icon(Icons.qr_code_rounded, size: 17),
-                  label: const Text('Mã QR', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                ),
-                const SizedBox(width: 8),
 
                 if (!widget.isAdmin && !record.isPaid)
                   FilledButton.icon(
@@ -1545,4 +1331,258 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
       ),
     );
   }
+}
+
+// Top-level function để Admin mở trực tiếp hộp thoại Quản lý khiếu nại từ bất kỳ đâu
+void showAdminComplaintsDialog(BuildContext context) {
+  const brownMain = Color(0xFF5D4037);
+  const textDark = Color(0xFF3E2723);
+  const textMuted = Color(0xFF795548);
+  const creamBg = Color(0xFFFAF8F5);
+  const borderBrown = Color(0xFFE8DCD5);
+  const brownDark = Color(0xFF3E2723);
+
+  Widget buildComplaintStatusBadge(String status) {
+    Color bgColor = const Color(0xFFFFF3E0);
+    Color textColor = const Color(0xFFE65100);
+    IconData icon = Icons.info_outline;
+
+    if (status == 'Đang xử lý') {
+      bgColor = const Color(0xFFE0F2FE);
+      textColor = const Color(0xFF0284C7);
+      icon = Icons.hourglass_top_rounded;
+    } else if (status == 'Đã xử lý') {
+      bgColor = const Color(0xFFE8F5E9);
+      textColor = const Color(0xFF2E7D32);
+      icon = Icons.check_circle_rounded;
+    } else if (status == 'Từ chối xử lý') {
+      bgColor = const Color(0xFFFFEBEE);
+      textColor = const Color(0xFFC62828);
+      icon = Icons.cancel_outlined;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: textColor.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            'Khiếu nại: $status',
+            style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Row(
+        children: [
+          Icon(Icons.gavel_rounded, color: brownMain),
+          SizedBox(width: 8),
+          Text(
+            '⚠️ Quản Lý Khiếu Nại Đơn Thuê (Admin)',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: textDark),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 720,
+        height: 540,
+        child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('complaints')
+              .orderBy('createdAt', descending: true)
+              .snapshots(),
+          builder: (ctx, snapshot) {
+            if (snapshot.hasError) {
+              return Center(child: Text('Lỗi tải dữ liệu khiếu nại: ${snapshot.error}'));
+            }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: brownMain));
+            }
+
+            final docs = snapshot.data!.docs;
+            if (docs.isEmpty) {
+              return const Center(
+                child: Text('Hiện chưa có đơn khiếu nại nào từ khách hàng.', style: TextStyle(color: textMuted)),
+              );
+            }
+
+            final complaints = docs
+                .map((doc) => ComplaintRecord.fromMap(doc.data() as Map<String, dynamic>, doc.id))
+                .toList();
+
+            return ListView.builder(
+              itemCount: complaints.length,
+              itemBuilder: (ctx, index) {
+                final complaint = complaints[index];
+
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 6),
+                  color: creamBg,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: borderBrown),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: brownMain,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Mã đơn: ${complaint.orderCode}',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5),
+                              ),
+                            ),
+                            buildComplaintStatusBadge(complaint.status),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('👤 Khách hàng: ${complaint.userName}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: textDark)),
+                                  const SizedBox(height: 4),
+                                  Text('📞 SĐT liên hệ: ${complaint.userPhone.isNotEmpty ? complaint.userPhone : 'Chưa có SĐT'}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: brownMain)),
+                                  const SizedBox(height: 4),
+                                  Text('📚 Sách thuê: ${complaint.bookTitle} (Số lượng: ${complaint.bookQuantity})', style: const TextStyle(fontSize: 13, color: textDark)),
+                                  const SizedBox(height: 4),
+                                  Text('🏷️ Phân loại khiếu nại: ${complaint.category}', style: const TextStyle(fontSize: 12.5, color: brownDark, fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: borderBrown),
+                                    ),
+                                    child: Text(
+                                      '💬 Nội dung: "${complaint.description}"',
+                                      style: const TextStyle(fontSize: 12.5, color: textDark, fontStyle: FontStyle.italic),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (complaint.imageUrl.isNotEmpty) ...[
+                              const SizedBox(width: 12),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Container(
+                                  width: 80,
+                                  height: 90,
+                                  color: Colors.white,
+                                  child: complaint.imageUrl.startsWith('data:image')
+                                      ? Image.memory(base64Decode(complaint.imageUrl.split(',').last), fit: BoxFit.cover)
+                                      : Image.network(complaint.imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            const Text('Phương án giải quyết: ', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: textDark)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: brownMain),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: complaint.status,
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: textDark),
+                                  items: const [
+                                    DropdownMenuItem(value: 'Đã tiếp nhận', child: Text('📦 Đã tiếp nhận')),
+                                    DropdownMenuItem(value: 'Đang xử lý', child: Text('⏳ Đang xử lý')),
+                                    DropdownMenuItem(value: 'Đã xử lý', child: Text('✅ Đã xử lý')),
+                                    DropdownMenuItem(value: 'Từ chối xử lý', child: Text('❌ Từ chối xử lý')),
+                                  ],
+                                  onChanged: (newStatus) async {
+                                    if (newStatus == null || newStatus == complaint.status) return;
+
+                                    try {
+                                      await FirebaseFirestore.instance
+                                          .collection('complaints')
+                                          .doc(complaint.id)
+                                          .update({'status': newStatus});
+
+                                      if (complaint.orderId.isNotEmpty) {
+                                        await FirebaseFirestore.instance
+                                            .collection('borrows')
+                                            .doc(complaint.orderId)
+                                            .update({
+                                          'hasComplaint': true,
+                                          'complaintStatus': newStatus,
+                                        });
+                                      }
+
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('Đã chuyển trạng thái khiếu nại thành "$newStatus"!'),
+                                          backgroundColor: Colors.green,
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Lỗi cập nhật: $e'), backgroundColor: Colors.redAccent),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Đóng', style: TextStyle(color: textMuted)),
+        ),
+      ],
+    ),
+  );
 }

@@ -1024,7 +1024,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final nameController = TextEditingController(text: _userName);
     final mssvController = TextEditingController(text: _userMssv);
     final phoneController = TextEditingController();
-    final addressController = TextEditingController();
+    final addressController = TextEditingController(text: 'Nhận trực tiếp tại quầy');
+
+    String deliveryOption = 'at_counter'; // 'at_counter' (Nhận tại quầy) or 'delivery' (Giao tận nơi)
 
     int daysToBorrow = 7;
     DateTime startDate = DateTime.now();
@@ -1093,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    const Text('📦 Thông tin nhận sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
+                    const Text('📦 Thông tin người nhận:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 8),
                     TextField(
                       controller: nameController,
@@ -1118,14 +1120,88 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: addressController,
-                      decoration: const InputDecoration(
-                        labelText: 'Địa chỉ nhận sách *',
-                        hintText: 'VD: KTX Ký túc xá A / Số 123 Đường B...',
-                      ),
+                    const SizedBox(height: 14),
+
+                    // Lựa chọn Hình thức nhận sách (Nhận tại quầy / Giao tận nơi)
+                    const Text('🚚 Chọn hình thức nhận sách *:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.storefront_rounded, size: 16),
+                                SizedBox(width: 6),
+                                Text('Nhận tại quầy'),
+                              ],
+                            ),
+                            selected: deliveryOption == 'at_counter',
+                            selectedColor: _brownMain,
+                            backgroundColor: _brownSoft,
+                            labelStyle: TextStyle(
+                              color: deliveryOption == 'at_counter' ? Colors.white : _textDark,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                            ),
+                            onSelected: (val) {
+                              if (val) {
+                                setDialogState(() {
+                                  deliveryOption = 'at_counter';
+                                  addressController.text = 'Nhận trực tiếp tại quầy';
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.local_shipping_rounded, size: 16),
+                                SizedBox(width: 6),
+                                Text('Giao tận nơi'),
+                              ],
+                            ),
+                            selected: deliveryOption == 'delivery',
+                            selectedColor: _brownMain,
+                            backgroundColor: _brownSoft,
+                            labelStyle: TextStyle(
+                              color: deliveryOption == 'delivery' ? Colors.white : _textDark,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                            ),
+                            onSelected: (val) {
+                              if (val) {
+                                setDialogState(() {
+                                  deliveryOption = 'delivery';
+                                  if (addressController.text == 'Nhận trực tiếp tại quầy') {
+                                    addressController.clear();
+                                  }
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
+
+                    // Ô nhập địa chỉ chỉ hiện khi chọn Giao tận nơi
+                    if (deliveryOption == 'delivery') ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: addressController,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Địa chỉ nhận sách *',
+                          hintText: 'VD: KTX Ký túc xá A / Số 123 Đường B...',
+                        ),
+                      ),
+                    ],
+
                     const SizedBox(height: 16),
 
                     const Text('⏱️ Chọn thời hạn thuê:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
@@ -1224,11 +1300,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   final receiverName = nameController.text.trim();
                   final studentId = mssvController.text.trim();
                   final phone = phoneController.text.trim();
-                  final address = addressController.text.trim();
+                  final address = deliveryOption == 'at_counter'
+                      ? 'Nhận trực tiếp tại quầy'
+                      : addressController.text.trim();
 
-                  if (receiverName.isEmpty || studentId.isEmpty || phone.isEmpty || address.isEmpty) {
+                  if (receiverName.isEmpty || studentId.isEmpty || phone.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Vui lòng nhập đầy đủ Tên, SĐT, MSSV và Địa chỉ nhận sách!')),
+                      const SnackBar(content: Text('Vui lòng nhập Tên người nhận, SĐT và MSSV/Mã cán bộ!')),
+                    );
+                    return;
+                  }
+
+                  if (deliveryOption == 'delivery' && address.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Vui lòng nhập Địa chỉ nhận sách khi chọn Giao tận nơi!')),
                     );
                     return;
                   }
@@ -1754,12 +1839,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     elevation: 2,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: true)),
-                    );
-                  },
+                  onPressed: () => showAdminComplaintsDialog(context),
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   label: const Text(
                     '⚠️ Quản Lý Khiếu Nại',
@@ -1767,11 +1847,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ] else ...[
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _brownMain,
-                    side: const BorderSide(color: _borderBrown),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _brownMain,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    elevation: 2,
+                    shadowColor: _brownMain.withValues(alpha: 0.3),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1780,38 +1862,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
                     );
                   },
-                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                  label: const Text(
-                    'Đơn hàng giao',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: _brownSoft,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _borderBrown),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.shopping_cart_outlined, size: 20, color: _brownMain),
-                        const SizedBox(width: 6),
-                        Text(
-                          '($activeBorrowCount)',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: _brownMain, fontSize: 13),
-                        ),
-                      ],
-                    ),
+                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                  label: Text(
+                    '📦 Đơn Hàng Của Tôi (${activeBorrowCount > 0 ? activeBorrowCount : 0})',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ],
@@ -2164,6 +2218,167 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Hộp thoại Xem Chi Tiết Đầu Sách (Dành riêng cho Độc Giả / Người Dùng)
+  void _showBookDetailDialog(Book book) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.menu_book_rounded, color: _brownMain),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Chi Tiết Đầu Sách',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: _textDark),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _creamBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: _borderBrown),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 100,
+                        height: 140,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 6,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _buildCoverImageWidget(book.coverImage, fit: BoxFit.cover),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              book.title,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textDark),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '✍️ Tác giả: ${book.author}',
+                              style: const TextStyle(fontSize: 13, color: _brownDark, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              '💰 Giá thuê: ${_currencyFormat.format(book.pricePerDay)} / 1 ngày',
+                              style: const TextStyle(fontSize: 13, color: _brownMain, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: book.availableCopies > 0 ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: book.availableCopies > 0 ? const Color(0xFFA5D6A7) : const Color(0xFFEF9A9A)),
+                              ),
+                              child: Text(
+                                book.availableCopies > 0 ? '📦 Còn lại trong kho: ${book.availableCopies} cuốn' : '❌ Tạm thời hết sách',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: book.availableCopies > 0 ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                const Text('🏷️ Thể loại sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _textDark)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: book.categories.map((cat) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _brownSoft,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: _borderBrown),
+                      ),
+                      child: Text(
+                        cat,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _brownDark),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+
+                const Text('📝 Mô tả nội dung sách:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _textDark)),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderBrown),
+                  ),
+                  child: Text(
+                    book.description.trim().isNotEmpty ? book.description : 'Chưa có thông tin mô tả chi tiết cho đầu sách này.',
+                    style: const TextStyle(fontSize: 13, color: _textDark, height: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Đóng', style: TextStyle(color: _textMuted)),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _brownMain,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _showBorrowDialog(book);
+            },
+            icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+            label: const Text('Thuê Sách Này'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // 4. BOOK CARD WIDGET VỚI HIỆU ỨNG ĐỔ BÓNG NỔI 3D SANG TRỌNG
   Widget _buildBookCard(Book book) {
     return Container(
@@ -2277,22 +2492,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ] else ...[
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  side: const BorderSide(color: Color(0xFFFBC02D)),
-                  backgroundColor: const Color(0xFFFFFDE7),
-                  elevation: 1,
-                  shadowColor: const Color(0xFFFBC02D).withValues(alpha: 0.3),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  minimumSize: const Size(double.infinity, 32),
-                ),
-                onPressed: () => _showBorrowDialog(book),
-                icon: const Icon(Icons.add_shopping_cart_rounded, size: 16, color: Color(0xFFD84315)),
-                label: const Text(
-                  'Thêm vào giỏ hàng',
-                  style: TextStyle(color: Color(0xFFD84315), fontSize: 12, fontWeight: FontWeight.bold),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                        side: const BorderSide(color: _borderBrown),
+                        backgroundColor: _brownSoft,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        minimumSize: const Size(0, 34),
+                      ),
+                      onPressed: () => _showBookDetailDialog(book),
+                      icon: const Icon(Icons.visibility_outlined, size: 15, color: _brownDark),
+                      label: const Text(
+                        'Xem Sách',
+                        style: TextStyle(color: _brownDark, fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                        backgroundColor: _brownMain,
+                        foregroundColor: Colors.white,
+                        elevation: 1,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        minimumSize: const Size(0, 34),
+                      ),
+                      onPressed: () => _showBorrowDialog(book),
+                      icon: const Icon(Icons.add_shopping_cart_rounded, size: 15),
+                      label: const Text(
+                        'Thuê Sách',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],
@@ -2406,26 +2644,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return Scaffold(
           backgroundColor: _creamBg,
           floatingActionButton: _isAdmin
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FloatingActionButton.small(
-                      heroTag: 'qr_fab',
-                      onPressed: _showQrScannerModal,
-                      backgroundColor: _brownDark,
-                      foregroundColor: Colors.white,
-                      child: const Icon(Icons.qr_code_scanner_rounded),
-                    ),
-                    const SizedBox(height: 8),
-                    FloatingActionButton.extended(
-                      heroTag: 'add_fab',
-                      onPressed: () => _showBookDialog(),
-                      backgroundColor: _brownMain,
-                      foregroundColor: Colors.white,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Thêm Sách'),
-                    ),
-                  ],
+              ? FloatingActionButton.extended(
+                  heroTag: 'add_fab',
+                  onPressed: () => _showBookDialog(),
+                  backgroundColor: _brownMain,
+                  foregroundColor: Colors.white,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Thêm Sách'),
                 )
               : null,
           body: Column(
