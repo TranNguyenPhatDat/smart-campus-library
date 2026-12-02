@@ -36,6 +36,14 @@ class BorrowRecord {
   final String complaintImage;
   final int bookQuantity;
 
+  // Surcharge / Phụ thu Fields
+  final bool hasSurcharge;
+  final String surchargeReason; // 'Dơ sách', 'Ướt sách', 'Rách sách', 'Khác: ...'
+  final int surchargeAmount;
+  final String surchargeImage;
+  final bool surchargePaid;
+  final DateTime? surchargePaidAt;
+
   BorrowRecord({
     required this.id,
     required this.orderCode,
@@ -64,6 +72,12 @@ class BorrowRecord {
     this.complaintDescription = '',
     this.complaintImage = '',
     this.bookQuantity = 1,
+    this.hasSurcharge = false,
+    this.surchargeReason = '',
+    this.surchargeAmount = 0,
+    this.surchargeImage = '',
+    this.surchargePaid = false,
+    this.surchargePaidAt,
   });
 
   // Tính số ngày trễ hạn
@@ -146,6 +160,12 @@ class BorrowRecord {
       complaintDescription: data['complaintDescription']?.toString() ?? '',
       complaintImage: data['complaintImage']?.toString() ?? '',
       bookQuantity: parseInt(data['bookQuantity'], 1),
+      hasSurcharge: data['hasSurcharge'] == true,
+      surchargeReason: data['surchargeReason']?.toString() ?? '',
+      surchargeAmount: parseInt(data['surchargeAmount'], 0),
+      surchargeImage: data['surchargeImage']?.toString() ?? '',
+      surchargePaid: data['surchargePaid'] == true,
+      surchargePaidAt: data['surchargePaidAt'] != null ? parseDate(data['surchargePaidAt']) : null,
     );
   }
 
@@ -177,6 +197,12 @@ class BorrowRecord {
       'complaintDescription': complaintDescription,
       'complaintImage': complaintImage,
       'bookQuantity': bookQuantity,
+      'hasSurcharge': hasSurcharge,
+      'surchargeReason': surchargeReason,
+      'surchargeAmount': surchargeAmount,
+      'surchargeImage': surchargeImage,
+      'surchargePaid': surchargePaid,
+      'surchargePaidAt': surchargePaidAt != null ? Timestamp.fromDate(surchargePaidAt!) : null,
     };
   }
 }

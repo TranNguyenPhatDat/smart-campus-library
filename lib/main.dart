@@ -31,7 +31,7 @@ class SmartLibraryApp extends StatelessWidget {
     const creamBg = Color(0xFFFAF8F5);
 
     return MaterialApp(
-      title: 'MiniBook Library',
+      title: 'Thư Viện Điện Tử',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
