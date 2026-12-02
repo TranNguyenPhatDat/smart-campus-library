@@ -146,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'MiniBook Library',
+                      'Thư Viện Điện Tử',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,

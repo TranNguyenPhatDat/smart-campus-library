@@ -365,6 +365,247 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
     }
   }
 
+  Widget _buildSafeImage(String imageStr, {double? height, double? width, BoxFit fit = BoxFit.cover}) {
+    if (imageStr.isEmpty) {
+      return Container(
+        height: height ?? 100,
+        width: width ?? double.infinity,
+        color: Colors.grey.shade100,
+        alignment: Alignment.center,
+        child: const Icon(Icons.image_not_supported_outlined, size: 30, color: Colors.grey),
+      );
+    }
+    try {
+      if (imageStr.startsWith('data:image')) {
+        final parts = imageStr.split(',');
+        if (parts.length > 1) {
+          final bytes = base64Decode(parts.last.trim());
+          return Image.memory(
+            bytes,
+            height: height,
+            width: width,
+            fit: fit,
+            errorBuilder: (_, __, ___) => Container(
+              height: height ?? 100,
+              width: width ?? double.infinity,
+              color: Colors.grey.shade100,
+              alignment: Alignment.center,
+              child: const Icon(Icons.broken_image_rounded, size: 30, color: Colors.grey),
+            ),
+          );
+        }
+      } else if (imageStr.startsWith('http://') || imageStr.startsWith('https://')) {
+        return Image.network(
+          imageStr,
+          height: height,
+          width: width,
+          fit: fit,
+          errorBuilder: (_, __, ___) => Container(
+            height: height ?? 100,
+            width: width ?? double.infinity,
+            color: Colors.grey.shade100,
+            alignment: Alignment.center,
+            child: const Icon(Icons.broken_image_rounded, size: 30, color: Colors.grey),
+          ),
+        );
+      } else {
+        final bytes = base64Decode(imageStr.trim());
+        return Image.memory(
+          bytes,
+          height: height,
+          width: width,
+          fit: fit,
+          errorBuilder: (_, __, ___) => Container(
+            height: height ?? 100,
+            width: width ?? double.infinity,
+            color: Colors.grey.shade100,
+            alignment: Alignment.center,
+            child: const Icon(Icons.broken_image_rounded, size: 30, color: Colors.grey),
+          ),
+        );
+      }
+    } catch (_) {
+      return Container(
+        height: height ?? 100,
+        width: width ?? double.infinity,
+        color: Colors.grey.shade100,
+        alignment: Alignment.center,
+        child: const Icon(Icons.broken_image_rounded, size: 30, color: Colors.grey),
+      );
+    }
+    return Container(
+      height: height ?? 100,
+      width: width ?? double.infinity,
+      color: Colors.grey.shade100,
+      alignment: Alignment.center,
+      child: const Icon(Icons.broken_image_rounded, size: 30, color: Colors.grey),
+    );
+  }
+
+  void _showUserSurchargeModal(BorrowRecord record) {
+    try {
+      final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
+
+      showDialog(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              const Icon(Icons.build_circle_rounded, color: Colors.deepOrange, size: 26),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Thông Tin Phụ Thu (${record.orderCode})',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: _inkDark),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Sách: ${record.bookTitle}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _inkDark)),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFFB74D)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Lý do phụ thu: ${record.surchargeReason}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Phí phụ thu:', style: TextStyle(fontSize: 13, color: _inkDark)),
+                          Text(
+                            currencyFormat.format(record.surchargeAmount),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.amber.shade900),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (record.surchargeImage.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  const Text('Ảnh bằng chứng từ Admin:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => Dialog(
+                          backgroundColor: Colors.transparent,
+                          child: InteractiveViewer(
+                            child: _buildSafeImage(record.surchargeImage, fit: BoxFit.contain),
+                          ),
+                        ),
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: _buildSafeImage(record.surchargeImage, height: 120, width: double.infinity, fit: BoxFit.cover),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (record.surchargePaid)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.green),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
+                        SizedBox(width: 8),
+                        Text('Đã thanh toán phụ thu', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      ],
+                    ),
+                  )
+                else ...[
+                  const Text('Quét QR thanh toán phụ thu:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: SizedBox(
+                        width: 140,
+                        height: 140,
+                        child: QrImageView(
+                          data: 'MINIBOOK_SURCHARGE_PAY|ORDER:${record.id}|AMT:${record.surchargeAmount}',
+                          version: QrVersions.auto,
+                          size: 140,
+                          backgroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Đóng', style: TextStyle(color: Colors.grey)),
+            ),
+            if (!record.surchargePaid)
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.deepOrange.shade800),
+                onPressed: () async {
+                  try {
+                    await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
+                      'surchargePaid': true,
+                      'surchargePaidAt': FieldValue.serverTimestamp(),
+                    });
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Thanh toán phụ thu thành công!'), backgroundColor: Colors.green),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Lỗi thanh toán phụ thu: $e'), backgroundColor: Colors.red),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.check_circle_rounded, size: 18),
+                label: const Text('Thanh toán phụ thu'),
+              ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Lỗi mở thông tin phụ thu: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
   void _showComplaintModal(BorrowRecord record) {
     final complaintController = TextEditingController(text: record.complaintDescription);
     String selectedCategory = record.complaintCategory.isNotEmpty
@@ -1069,6 +1310,25 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                       icon: const Icon(Icons.report_problem_outlined, size: 16),
                       label: const Text('Khiếu nại đơn thuê', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
+                  const SizedBox(width: 8),
+                ],
+
+                // Nút Xem Phụ Thu dành cho Người Dùng (Chỉ hiện khi Admin đã gắn phụ thu)
+                if (!widget.isAdmin && record.hasSurcharge) ...[
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: record.surchargePaid ? Colors.green.shade800 : Colors.deepOrange.shade800,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                    onPressed: () => _showUserSurchargeModal(record),
+                    icon: Icon(record.surchargePaid ? Icons.check_circle_outlined : Icons.report_problem_rounded, size: 16),
+                    label: Text(
+                      record.surchargePaid ? 'Phụ thu: Đã TT' : 'Xem Phụ Thu',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                 ],
 

@@ -11,6 +11,7 @@ import '../models/book_model.dart';
 import '../models/borrow_model.dart';
 import 'my_borrows_screen.dart';
 import 'complaint_management_screen.dart';
+import 'surcharge_management_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1567,7 +1568,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(width: 10),
                             const Text(
-                              'MiniBook!',
+                              'Thư Viện Điện Tử',
                               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: 0.5),
                             ),
                           ],
@@ -1701,7 +1702,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'MiniBook!',
+                    'Thư Viện Điện Tử',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
@@ -1845,6 +1846,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: const Icon(Icons.gavel_rounded, size: 18),
                   label: const Text(
                     'Quản Lý Khiếu Nại',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepOrange.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SurchargeManagementScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.build_circle_rounded, size: 18),
+                  label: const Text(
+                    'Quản Lý Phụ Thu',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
