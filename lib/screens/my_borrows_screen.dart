@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/borrow_model.dart';
 import 'complaint_management_screen.dart';
 
@@ -251,103 +252,171 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
     );
   }
 
-  void _showPaymentModal(BorrowRecord record) {
+  // Hiển thị mã QR Thanh toán (MB Bank STK 0947200448 TRẦN NGUYỄN PHÁT ĐẠT)
+  void _showPaymentQrModal(BorrowRecord record) {
+    num totalAmount = 0;
     try {
-      final currencyFormat = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ', decimalDigits: 0);
-      num totalAmount = 0;
-      try {
-        totalAmount = record.calculateTotalAmount();
-      } catch (_) {
-        totalAmount = record.totalRentalFee > 0 ? record.totalRentalFee : 35000;
-      }
+      totalAmount = record.calculateTotalAmount();
+    } catch (_) {
+      totalAmount = record.totalRentalFee > 0 ? record.totalRentalFee : 35000;
+    }
 
-      final qrData = 'MINIBOOK_PAY|ORDER:${record.id}|AMT:$totalAmount|CODE:${record.orderCode}';
+    const bankId = 'MB';
+    const accountNo = '0947200448';
+    const accountName = 'TRAN NGUYEN PHAT DAT';
+    final transferContent = 'MINIBOOK ${record.orderCode}';
 
-      showDialog(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
+    // 1. URL Ảnh VietQR Chuẩn Ngân Hàng
+    final vietQrImageUrl =
+        'https://img.vietqr.io/image/$bankId-$accountNo-compact2.png?amount=$totalAmount&addInfo=${Uri.encodeComponent(transferContent)}&accountName=${Uri.encodeComponent(accountName)}';
+
+    // 2. Link Web VietQR khi quét bằng Camera Điện Thoại (iOS / Android)
+    final vietQrWebLink =
+        'https://vietqr.me/$bankId/$accountNo/$totalAmount/${Uri.encodeComponent(transferContent)}';
+
+    // 3. Chuỗi QR Nội bộ MiniBook
+    final internalPayPayload =
+        'MINIBOOK_PAY|ID:${record.id}|BOOK:${record.bookTitle}|STUDENT:${record.studentName}|AMOUNT:$totalAmount';
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => DefaultTabController(
+        length: 2,
+        child: AlertDialog(
           backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: const Row(
+          title: Column(
             children: [
-              Icon(Icons.payments_rounded, color: Colors.green),
-              SizedBox(width: 8),
-              Text('Thanh Toán Đơn Thuê', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Sách: ${record.bookTitle}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text('Mã đơn: ${record.orderCode}', style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.green.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green.shade200),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Tổng tiền thanh toán:', style: TextStyle(fontWeight: FontWeight.w600)),
-                    Text(
-                      currencyFormat.format(totalAmount),
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green.shade800),
+              Row(
+                children: [
+                  const Icon(Icons.qr_code_2_rounded, color: _brownWood),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Thanh Toán Đơn: ${record.bookTitle}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _inkDark),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _brownCream,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const TabBar(
+                  indicatorColor: _brownWood,
+                  labelColor: _brownWood,
+                  unselectedLabelColor: _inkMuted,
+                  labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5),
+                  tabs: [
+                    Tab(text: '🏦 App Ngân Hàng / Camera'),
+                    Tab(text: '📱 Quét QR Nội Bằng App'),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              const Text('Quét mã QR chuyển khoản:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: SizedBox(
-                  width: 150,
-                  height: 150,
-                  child: QrImageView(
-                    data: qrData,
-                    version: QrVersions.auto,
-                    size: 150,
-                    backgroundColor: Colors.white,
-                  ),
-                ),
-              ),
             ],
+          ),
+          content: SizedBox(
+            width: 360,
+            height: 320,
+            child: TabBarView(
+              children: [
+                // TAB 1: MB BANK REAL VIETQR (Dùng App Ngân Hàng hoặc Camera quét mở Link)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.network(
+                        vietQrImageUrl,
+                        height: 175,
+                        fit: BoxFit.contain,
+                        loadingBuilder: (_, child, progress) => progress == null
+                            ? child
+                            : const SizedBox(height: 175, child: Center(child: CircularProgressIndicator(color: _brownWood))),
+                        errorBuilder: (_, __, ___) => QrImageView(
+                          data: vietQrWebLink,
+                          size: 160,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'MB Bank: 0947200448  •  TRẦN NGUYỄN PHÁT ĐẠT',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: _inkDark),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Cần thanh toán: ${_formatMoney(totalAmount)}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      '💡 Quét bằng App Ngân Hàng (MB, VCB...) hoặc Camera điện thoại để tự điền số tiền!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10.5, color: _inkMuted, fontStyle: FontStyle.italic),
+                    ),
+                  ],
+                ),
+
+                // TAB 2: INTERNAL MINIBOOK QR (Dùng camera trong app MiniBook quét)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _brownCream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _brownBorder),
+                      ),
+                      child: QrImageView(
+                        data: internalPayPayload,
+                        version: QrVersions.auto,
+                        size: 155,
+                        backgroundColor: Colors.white,
+                        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _brownEspresso),
+                        dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _inkDark),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Cần thanh toán: ${_formatMoney(totalAmount)}',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Mở app MiniBook trên máy khác, bấm nút Camera "Quét QR Thanh Toán" ở góc trên AppBar để quét mã này.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 10.5, color: _brownCaramel, fontStyle: FontStyle.italic),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Đóng', style: TextStyle(color: Colors.grey)),
+              child: const Text('Đóng', style: TextStyle(color: _inkMuted)),
             ),
             FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: Colors.green),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
               onPressed: () async {
-                try {
-                  await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
-                    'isPaid': true,
-                    'paymentMethod': 'Chuyển khoản QR',
-                    'paidAt': FieldValue.serverTimestamp(),
-                  });
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Thanh toán thành công!'), backgroundColor: Colors.green),
-                    );
-                  }
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Lỗi thanh toán: $e'), backgroundColor: Colors.red),
-                    );
-                  }
+                await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
+                  'isPaid': true,
+                  'paymentMethod': 'Chuyển khoản QR MB Bank',
+                  'paidAt': FieldValue.serverTimestamp(),
+                });
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Xác nhận thanh toán thành công!'), backgroundColor: Color(0xFF2E7D32)),
+                  );
                 }
               },
               icon: const Icon(Icons.check_circle_rounded, size: 18),
@@ -355,14 +424,215 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
             ),
           ],
         ),
-      );
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lỗi mở khung thanh toán: $e'), backgroundColor: Colors.red),
-        );
-      }
+      ),
+    );
+  }
+
+  void _showPaymentModal(BorrowRecord record) {
+    _showPaymentQrModal(record);
+  }
+
+  // Mở camera quét mã QR thanh toán từ điện thoại khác
+  void _openPaymentQrScanner() {
+    bool isHandled = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(context).size.height * 0.75,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Quét Mã QR Thanh Toán MiniBook',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5, color: _inkDark),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: MobileScanner(
+                  onDetect: (capture) {
+                    if (isHandled) return;
+                    final barcodes = capture.barcodes;
+                    if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
+                      final raw = barcodes.first.rawValue!;
+                      if (raw.startsWith('MINIBOOK_PAY|')) {
+                        isHandled = true;
+                        Navigator.pop(ctx);
+                        _showConfirmPaymentSheet(raw);
+                      }
+                    }
+                  },
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Text(
+                'Đưa khung camera vào mã QR thanh toán trên điện thoại kia',
+                style: TextStyle(color: _inkMuted, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Hiện thông tin hóa đơn, nhập/kiểm tra số tiền và báo thanh toán thành công
+  void _showConfirmPaymentSheet(String rawPayload) {
+    String borrowId = '';
+    String bookTitle = '';
+    String studentName = '';
+    int expectedAmount = 0;
+
+    for (final part in rawPayload.split('|')) {
+      if (part.startsWith('ID:')) borrowId = part.substring(3);
+      if (part.startsWith('BOOK:')) bookTitle = part.substring(5);
+      if (part.startsWith('STUDENT:')) studentName = part.substring(8);
+      if (part.startsWith('AMOUNT:')) expectedAmount = int.tryParse(part.substring(7)) ?? 0;
     }
+
+    final amountController = TextEditingController(text: expectedAmount.toString());
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.payments_rounded, color: Color(0xFF2E7D32)),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Xác Nhận Thanh Toán QR',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _inkDark),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: _brownCream,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _brownBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Sách thuê: $bookTitle', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _inkDark)),
+                  const SizedBox(height: 4),
+                  Text('Độc giả: $studentName', style: const TextStyle(fontSize: 12.5, color: _inkMuted)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Hóa đơn yêu cầu: ${_formatMoney(expectedAmount)}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _brownWood),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: amountController,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Nhập số tiền thanh toán (VNĐ)',
+                prefixIcon: const Icon(Icons.attach_money_rounded, color: Color(0xFF2E7D32)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Hủy', style: TextStyle(color: _inkMuted)),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+            onPressed: () async {
+              final enteredAmount = int.tryParse(amountController.text.trim()) ?? 0;
+              if (enteredAmount <= 0) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(content: Text('Vui lòng nhập số tiền hợp lệ!'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+
+              if (borrowId.isNotEmpty) {
+                await FirebaseFirestore.instance.collection('borrows').doc(borrowId).update({
+                  'isPaid': true,
+                  'paidAmount': enteredAmount,
+                  'paymentMethod': 'Ví điện tử MiniBook QR (Demo)',
+                  'paidAt': FieldValue.serverTimestamp(),
+                });
+              }
+
+              if (!mounted) return;
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+
+              showDialog(
+                context: context,
+                builder: (okCtx) => AlertDialog(
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: 8),
+                      const Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32), size: 68),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Thanh Toán Thành Công!',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32)),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Đã thanh toán ${_formatMoney(enteredAmount)} cho sách "$bookTitle".',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, color: _inkDark),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    Center(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: _brownWood),
+                        onPressed: () => Navigator.pop(okCtx),
+                        child: const Text('Hoàn tất'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Thanh toán ngay'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildSafeImage(String imageStr, {double? height, double? width, BoxFit fit = BoxFit.cover}) {
@@ -498,66 +768,11 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                 ),
                 if (record.surchargeImage.isNotEmpty) ...[
                   const SizedBox(height: 14),
-                  const Text('Ảnh bằng chứng từ Admin:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
+                  const Text('Hình ảnh minh chứng:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
                   const SizedBox(height: 6),
-                  GestureDetector(
-                    onTap: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => Dialog(
-                          backgroundColor: Colors.transparent,
-                          child: InteractiveViewer(
-                            child: _buildSafeImage(record.surchargeImage, fit: BoxFit.contain),
-                          ),
-                        ),
-                      );
-                    },
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: _buildSafeImage(record.surchargeImage, height: 120, width: double.infinity, fit: BoxFit.cover),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                if (record.surchargePaid)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.green),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.check_circle_rounded, color: Colors.green, size: 20),
-                        SizedBox(width: 8),
-                        Text('Đã thanh toán phụ thu', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13.5)),
-                      ],
-                    ),
-                  )
-                else ...[
-                  const Text('Quét QR thanh toán phụ thu:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: SizedBox(
-                        width: 140,
-                        height: 140,
-                        child: QrImageView(
-                          data: 'MINIBOOK_SURCHARGE_PAY|ORDER:${record.id}|AMT:${record.surchargeAmount}',
-                          version: QrVersions.auto,
-                          size: 140,
-                          backgroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: _buildSafeImage(record.surchargeImage, height: 160),
                   ),
                 ],
               ],
@@ -566,33 +781,25 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Đóng', style: TextStyle(color: Colors.grey)),
+              child: const Text('Đóng', style: TextStyle(color: _inkMuted)),
             ),
             if (!record.surchargePaid)
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: Colors.deepOrange.shade800),
                 onPressed: () async {
-                  try {
-                    await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
-                      'surchargePaid': true,
-                      'surchargePaidAt': FieldValue.serverTimestamp(),
-                    });
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Thanh toán phụ thu thành công!'), backgroundColor: Colors.green),
-                      );
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Lỗi thanh toán phụ thu: $e'), backgroundColor: Colors.red),
-                      );
-                    }
+                  await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
+                    'surchargePaid': true,
+                    'surchargePaidAt': FieldValue.serverTimestamp(),
+                  });
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Đã xác nhận thanh toán phụ thu thành công!'), backgroundColor: Colors.green),
+                    );
                   }
                 },
                 icon: const Icon(Icons.check_circle_rounded, size: 18),
-                label: const Text('Thanh toán phụ thu'),
+                label: const Text('Xác nhận đã thanh toán phụ thu'),
               ),
           ],
         ),
@@ -604,222 +811,6 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
         );
       }
     }
-  }
-
-  void _showComplaintModal(BorrowRecord record) {
-    final complaintController = TextEditingController(text: record.complaintDescription);
-    String selectedCategory = record.complaintCategory.isNotEmpty
-        ? record.complaintCategory
-        : '📖 Sách hư / Hỏng bìa / Rách trang';
-    String imageBase64 = record.complaintImage;
-    bool isUploadingImage = false;
-
-    final categories = [
-      '📖 Sách hư / Hỏng bìa / Rách trang',
-      '📦 Giao sai sách / Thiếu sách',
-      '❓ Khác',
-    ];
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (ctx, setModalState) => Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.warning_rounded, color: Colors.amber, size: 26),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Khiếu Nại Đơn Thuê (${record.orderCode})',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: _inkDark),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3EFEA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Mã đơn hàng: ${record.orderCode}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _inkDark)),
-                          const SizedBox(height: 4),
-                          Text('Sách thuê: ${record.bookTitle}', style: const TextStyle(fontSize: 13, color: _inkMuted)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Phân loại khiếu nại *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _inkDark)),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      value: categories.contains(selectedCategory) ? selectedCategory : categories.first,
-                      decoration: InputDecoration(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _brownEspresso)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _brownEspresso, width: 1.5)),
-                      ),
-                      items: categories.map((cat) => DropdownMenuItem(value: cat, child: Text(cat, style: const TextStyle(fontSize: 13.5)))).toList(),
-                      onChanged: (val) {
-                        if (val != null) setModalState(() => selectedCategory = val);
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Mô tả khiếu nại *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _inkDark)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: complaintController,
-                      maxLines: 3,
-                      style: const TextStyle(fontSize: 13.5),
-                      decoration: InputDecoration(
-                        hintText: 'Nhập chi tiết vấn đề bạn gặp phải với đơn thuê này...',
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _brownEspresso, width: 1.5)),
-                        contentPadding: const EdgeInsets.all(12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Hình ảnh minh chứng (tùy chọn)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: _inkDark)),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            side: BorderSide(color: Colors.grey.shade300),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: isUploadingImage
-                              ? null
-                              : () async {
-                                  try {
-                                    setModalState(() => isUploadingImage = true);
-                                    final picker = ImagePicker();
-                                    final XFile? image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-                                    if (image != null) {
-                                      final bytes = await image.readAsBytes();
-                                      final base64Str = base64Encode(bytes);
-                                      setModalState(() {
-                                        imageBase64 = 'data:image/png;base64,$base64Str';
-                                      });
-                                    }
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Không thể chọn ảnh: $e')),
-                                      );
-                                    }
-                                  } finally {
-                                    setModalState(() => isUploadingImage = false);
-                                  }
-                                },
-                          icon: const Icon(Icons.photo_camera_outlined, size: 18, color: _inkDark),
-                          label: Text(
-                            imageBase64.isNotEmpty ? 'Đã tải ảnh (Đổi ảnh)' : 'Tải ảnh chụp sản phẩm lên',
-                            style: const TextStyle(color: _inkDark, fontSize: 13),
-                          ),
-                        ),
-                        if (imageBase64.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: imageBase64.startsWith('data:image')
-                                ? Image.memory(
-                                    base64Decode(imageBase64.split(',').last),
-                                    width: 44,
-                                    height: 44,
-                                    fit: BoxFit.cover,
-                                  )
-                                : Image.network(
-                                    imageBase64,
-                                    width: 44,
-                                    height: 44,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 30),
-                                  ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Hủy', style: TextStyle(color: _inkMuted, fontSize: 14)),
-                        ),
-                        const SizedBox(width: 12),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4A2C1D),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: () async {
-                            final desc = complaintController.text.trim();
-                            if (desc.isEmpty) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                const SnackBar(content: Text('Vui lòng nhập mô tả khiếu nại!')),
-                              );
-                              return;
-                            }
-
-                            try {
-                              await FirebaseFirestore.instance.collection('borrows').doc(record.id).update({
-                                'hasComplaint': true,
-                                'complaintCategory': selectedCategory,
-                                'complaintDescription': desc,
-                                'complaintImage': imageBase64,
-                                'complaintStatus': 'Đã tiếp nhận',
-                              });
-
-                              if (dialogContext.mounted) Navigator.pop(dialogContext);
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Đã gửi đơn khiếu nại thành công! Admin sẽ phản hồi sớm.'),
-                                    backgroundColor: _brownWood,
-                                  ),
-                                );
-                              }
-                            } catch (e) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Lỗi gửi khiếu nại: $e'), backgroundColor: Colors.red),
-                                );
-                              }
-                            }
-                          },
-                          child: const Text('Gửi Khiếu Nại', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildStatusBadge(String status) {
@@ -857,86 +848,8 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
     );
   }
 
-  // Thẻ Trạng Thái Đơn Hàng (Đã tiếp nhận / Đã bàn giao ĐVVC / Đã giao / Đã trả)
-  Widget _buildOrderStatusBadge(String orderStatus) {
-    Color bgColor = const Color(0xFFFFF3E0);
-    Color textColor = const Color(0xFFE65100);
-    IconData icon = Icons.local_shipping_outlined;
-
-    if (orderStatus == 'Đã bàn giao DVVC' || orderStatus.contains('bàn giao')) {
-      bgColor = const Color(0xFFE0F2FE);
-      textColor = const Color(0xFF0284C7);
-      icon = Icons.local_shipping_rounded;
-    } else if (orderStatus == 'Đã giao' || orderStatus.contains('Đã giao')) {
-      bgColor = const Color(0xFFE8F5E9);
-      textColor = const Color(0xFF2E7D32);
-      icon = Icons.mark_chat_read_rounded;
-    } else if (orderStatus == 'Đã trả') {
-      bgColor = const Color(0xFFEFEBE9);
-      textColor = _brownMain;
-      icon = Icons.check_circle_outline_rounded;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: textColor),
-          const SizedBox(width: 4),
-          Text(
-            orderStatus,
-            style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Thẻ Trạng Thái Khiếu Nại (Đã tiếp nhận / Đang xử lý / Đã xử lý / Từ chối xử lý)
-  Widget _buildComplaintStatusBadge(String status) {
-    Color bgColor = const Color(0xFFFFF3E0);
-    Color textColor = const Color(0xFFE65100);
-    IconData icon = Icons.info_outline;
-
-    if (status == 'Đang xử lý') {
-      bgColor = const Color(0xFFE0F2FE);
-      textColor = const Color(0xFF0284C7);
-      icon = Icons.hourglass_top_rounded;
-    } else if (status == 'Đã xử lý') {
-      bgColor = const Color(0xFFE8F5E9);
-      textColor = const Color(0xFF2E7D32);
-      icon = Icons.check_circle_rounded;
-    } else if (status == 'Từ chối xử lý') {
-      bgColor = const Color(0xFFFFEBEE);
-      textColor = const Color(0xFFC62828);
-      icon = Icons.cancel_outlined;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: textColor.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: textColor),
-          const SizedBox(width: 4),
-          Text(
-            'Khiếu nại: $status',
-            style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
   // Hộp thoại Khiếu nại đơn thuê dành cho Người Dùng
-  void _showUserComplaintDialog(BorrowRecord record) {
+  void _showComplaintModal(BorrowRecord record) {
     String selectedCategory = 'Sách hư';
     final descController = TextEditingController();
     String imageBase64 = '';
@@ -1148,9 +1061,43 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
     );
   }
 
-  // Giao diện Quản Lý Khiếu Nại dành cho Admin
-  void _showAdminComplaintsDialog() {
-    showAdminComplaintsDialog(context);
+  // Thẻ Trạng Thái Đơn Hàng Vận Chuyển
+  Widget _buildOrderStatusBadge(String orderStatus) {
+    Color bgColor = const Color(0xFFFFF3E0);
+    Color textColor = const Color(0xFFE65100);
+    IconData icon = Icons.local_shipping_outlined;
+
+    final statusText = orderStatus.isEmpty ? 'Đã tiếp nhận' : orderStatus;
+
+    if (statusText == 'Đã bàn giao DVVC' || statusText.contains('bàn giao')) {
+      bgColor = const Color(0xFFE0F2FE);
+      textColor = const Color(0xFF0284C7);
+      icon = Icons.local_shipping_rounded;
+    } else if (statusText == 'Đã giao' || statusText.contains('Đã giao')) {
+      bgColor = const Color(0xFFE8F5E9);
+      textColor = const Color(0xFF2E7D32);
+      icon = Icons.mark_chat_read_rounded;
+    } else if (statusText == 'Đã trả') {
+      bgColor = const Color(0xFFEFEBE9);
+      textColor = _brownWood;
+      icon = Icons.check_circle_outline_rounded;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            statusText,
+            style: TextStyle(color: textColor, fontSize: 10.5, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildBorrowCard(BorrowRecord record) {
@@ -1201,225 +1148,229 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: _brownCream,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _brownBorder),
-              ),
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    'Ngày mượn: ${_dateFormat.format(record.borrowDate)}',
-                    style: const TextStyle(fontSize: 12, color: _inkDark),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    deliveryAddr == 'Nhận trực tiếp tại quầy'
-                        ? '🏪 Nơi nhận: Nhận trực tiếp tại quầy'
-                        : '📍 Địa chỉ giao tận nơi: $deliveryAddr',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: _textDark),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // KHUNG CHI TIẾT THỜI GIAN & CHI PHÍ
-            Container(
-              width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAF8F5),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _borderBrown),
+                color: _brownCream,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _brownBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 6,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Ngày mượn: ${_dateFormat.format(record.borrowDate)}', style: const TextStyle(fontSize: 12, color: _textDark)),
-                      Text('Hạn trả: ${_dateFormat.format(record.dueDate)}', style: const TextStyle(fontSize: 12, color: _brownMain, fontWeight: FontWeight.w600)),
-                      Text('Giá thuê: ${_formatMoney(record.pricePerDay)}/ngày (${record.rentalDays} ngày)', style: const TextStyle(fontSize: 12, color: _textMuted)),
+                      Row(
+                        children: [
+                          Text(
+                            'Mã đơn: ${record.orderCode.isNotEmpty ? record.orderCode : 'DH-ONLINE'}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: _brownWood),
+                          ),
+                          const SizedBox(width: 8),
+                          _buildOrderStatusBadge(record.orderStatus),
+                        ],
+                      ),
+                      Text(
+                        deliveryAddr == 'Nhận trực tiếp tại quầy'
+                            ? '🏪 Tại quầy'
+                            : '📍 Giao tận nơi',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _inkDark),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 4,
+                    children: [
+                      Text('Ngày mượn: ${_dateFormat.format(record.borrowDate)}', style: const TextStyle(fontSize: 12, color: _inkDark)),
+                      Text('Hạn trả: ${_dateFormat.format(record.dueDate)}', style: const TextStyle(fontSize: 12, color: _brownWood, fontWeight: FontWeight.bold)),
+                      Text('Giá thuê: ${_formatMoney(record.pricePerDay)}/ngày (${record.rentalDays} ngày)', style: const TextStyle(fontSize: 12, color: _inkMuted)),
+                    ],
+                  ),
+                  if (deliveryAddr != 'Nhận trực tiếp tại quầy') ...[
+                    const SizedBox(height: 6),
+                    Text('📍 Địa chỉ giao: $deliveryAddr', style: const TextStyle(fontSize: 11.5, color: _inkDark)),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                // ADMIN CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG VẬN CHUYỂN
-                if (widget.isAdmin && !returned) ...[
-                  PopupMenuButton<String>(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: _brownSoft,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _borderBrown),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (widget.isAdmin && !returned)
+                    PopupMenuButton<String>(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _brownSoft,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _borderBrown),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_road_rounded, size: 16, color: _brownDark),
+                            const SizedBox(width: 4),
+                            Text(
+                              record.orderStatus.isNotEmpty ? 'Vận chuyển: ${record.orderStatus}' : 'Đổi trạng thái đơn',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _brownDark),
+                            ),
+                            Icon(Icons.arrow_drop_down, size: 16, color: _brownDark),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_road_rounded, size: 16, color: _brownDark),
-                          const SizedBox(width: 4),
-                          Text('Đổi trạng thái đơn', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _brownDark)),
-                          Icon(Icons.arrow_drop_down, size: 16, color: _brownDark),
-                        ],
+                      onSelected: (newStatus) => _updateOrderStatus(record, newStatus),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'Đã tiếp nhận', child: Text('📦 Đã tiếp nhận')),
+                        PopupMenuItem(value: 'Đã bàn giao DVVC', child: Text('🚚 Đã bàn giao ĐVVC')),
+                        PopupMenuItem(value: 'Đã giao', child: Text('✅ Đã giao hàng')),
+                      ],
+                    ),
+
+                  if (!widget.isAdmin)
+                    if (record.hasComplaint)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.amber.shade300),
+                        ),
+                        child: Text(
+                          'Đã khiếu nại (${record.complaintStatus.isEmpty ? 'Đã tiếp nhận' : record.complaintStatus})',
+                          style: TextStyle(color: Colors.amber.shade900, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.amber.shade900,
+                          side: BorderSide(color: Colors.amber.shade700),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        ),
+                        onPressed: () => _showComplaintModal(record),
+                        icon: const Icon(Icons.report_problem_outlined, size: 16),
+                        label: const Text('Khiếu nại đơn thuê', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+
+                  if (!widget.isAdmin && record.hasSurcharge)
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: record.surchargePaid ? Colors.green.shade800 : Colors.deepOrange.shade800,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onPressed: () => _showUserSurchargeModal(record),
+                      icon: Icon(record.surchargePaid ? Icons.check_circle_outlined : Icons.report_problem_rounded, size: 16),
+                      label: Text(
+                        record.surchargePaid ? 'Phụ thu: Đã TT' : 'Xem Phụ Thu',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ),
-                    onSelected: (newStatus) => _updateOrderStatus(record, newStatus),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'Đã tiếp nhận', child: Text('📦 Đã tiếp nhận')),
-                      PopupMenuItem(value: 'Đã bàn giao DVVC', child: Text('🚚 Đã bàn giao ĐVVC')),
-                      PopupMenuItem(value: 'Đã giao', child: Text('✅ Đã giao hàng')),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                ],
 
-                // Nút Khiếu nại đơn thuê dành cho Người Dùng
-                if (!widget.isAdmin) ...[
-                  if (record.hasComplaint)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.amber.shade300),
-                      ),
-                      child: Text(
-                        'Đã khiếu nại (${record.complaintStatus.isEmpty ? 'Đã tiếp nhận' : record.complaintStatus})',
-                        style: TextStyle(color: Colors.amber.shade900, fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    )
-                  else
+                  if (!widget.isAdmin)
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.amber.shade900,
-                        side: BorderSide(color: Colors.amber.shade700),
+                        foregroundColor: _brownEspresso,
+                        side: const BorderSide(color: _brownBorder),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      onPressed: () => _showComplaintModal(record),
-                      icon: const Icon(Icons.report_problem_outlined, size: 16),
-                      label: const Text('Khiếu nại đơn thuê', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      onPressed: () => _showQrModal(record),
+                      icon: const Icon(Icons.qr_code_rounded, size: 16),
+                      label: const Text('Mã QR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     ),
-                  const SizedBox(width: 8),
-                ],
 
-                // Nút Xem Phụ Thu dành cho Người Dùng (Chỉ hiện khi Admin đã gắn phụ thu)
-                if (!widget.isAdmin && record.hasSurcharge) ...[
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: record.surchargePaid ? Colors.green.shade800 : Colors.deepOrange.shade800,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () => _showUserSurchargeModal(record),
-                    icon: Icon(record.surchargePaid ? Icons.check_circle_outlined : Icons.report_problem_rounded, size: 16),
-                    label: Text(
-                      record.surchargePaid ? 'Phụ thu: Đã TT' : 'Xem Phụ Thu',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-
-                if (!widget.isAdmin) ...[
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _brownEspresso,
-                      side: const BorderSide(color: _brownBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
-                    onPressed: () => _showQrModal(record),
-                    icon: const Icon(Icons.qr_code_rounded, size: 17),
-                    label: const Text('Mã QR', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-
-                if (!widget.isAdmin) ...[
-                  if (record.isPaid)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.green.shade300),
+                  if (!widget.isAdmin)
+                    if (record.isPaid)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.green.shade300),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.check_circle_rounded, size: 14, color: Colors.green),
+                            SizedBox(width: 4),
+                            Text('Đã thanh toán', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      )
+                    else
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.green.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        onPressed: () => _showPaymentModal(record),
+                        icon: const Icon(Icons.payments_rounded, size: 16),
+                        label: const Text('Thanh Toán', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.check_circle_rounded, size: 14, color: Colors.green),
-                          SizedBox(width: 4),
-                          Text('Đã thanh toán', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    )
-                  else
+
+                  if (widget.isAdmin && !returned)
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.green.shade700,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       ),
-                      onPressed: () => _showPaymentModal(record),
-                      icon: const Icon(Icons.payments_rounded, size: 16),
-                      label: const Text('Thanh Toán', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-                  const SizedBox(width: 8),
-                ],
-                if (widget.isAdmin && !returned)
-                  FilledButton.icon(
-                    onPressed: isBusy ? null : () => _confirmReturnBook(record),
-                    icon: isBusy
-                        ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      onPressed: isBusy ? null : () => _confirmReturnBook(record),
+                      icon: isBusy
+                          ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : const Icon(Icons.check_circle_outline_rounded, size: 16),
+                      label: Text(
+                        isBusy ? 'Đang xử lý...' : 'Xác nhận trả',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
                     )
-                        : const Icon(Icons.check_circle_outline_rounded, size: 17),
-                    label: Text(
-                      isBusy ? 'Đang xử lý...' : 'Xác nhận đã trả',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                    ),
-                  )
-                else if (!widget.isAdmin && !returned && !pending)
-                  FilledButton.icon(
-                    onPressed: isBusy ? null : () => _requestReturnBook(record),
-                    icon: isBusy
-                        ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  else if (!widget.isAdmin && !returned && !pending)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      onPressed: isBusy ? null : () => _requestReturnBook(record),
+                      icon: isBusy
+                          ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                          : const Icon(Icons.assignment_return_rounded, size: 16),
+                      label: Text(
+                        isBusy ? 'Đang gửi...' : 'Trả sách',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
                     )
-                        : const Icon(Icons.assignment_return_rounded, size: 17),
-                    label: Text(
-                      isBusy ? 'Đang gửi...' : 'Trả sách',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                    ),
-                  )
-                else if (!widget.isAdmin && pending)
+                  else if (!widget.isAdmin && pending)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Text(
-                        'Chờ Thủ thư xác nhận',
+                        'Chờ xác nhận',
                         style: TextStyle(color: Color(0xFFB45309), fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -1446,6 +1397,13 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
           widget.isAdmin ? 'Quản Lý Mượn / Trả Sách (Admin)' : 'Phiếu Mượn & Trả Sách Của Tôi',
           style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            tooltip: 'Quét QR Thanh Toán',
+            onPressed: _openPaymentQrScanner,
+          ),
+        ],
       ),
       body: Column(
         children: [

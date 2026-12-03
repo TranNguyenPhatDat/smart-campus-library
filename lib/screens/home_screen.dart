@@ -1201,28 +1201,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 16),
                     const Text('Chọn thời hạn thuê:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: _textDark)),
                     const SizedBox(height: 6),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [7, 14, 21, 30].map((days) {
                         final selected = !isCustomRange && daysToBorrow == days;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text('$days ngày'),
-                            selected: selected,
-                            selectedColor: _brownMain,
-                            backgroundColor: _brownSoft,
-                            labelStyle: TextStyle(
-                              color: selected ? Colors.white : _textDark,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                            onSelected: (_) => setDialogState(() {
-                              isCustomRange = false;
-                              daysToBorrow = days;
-                              startDate = DateTime.now();
-                              endDate = startDate.add(Duration(days: days));
-                            }),
+                        return ChoiceChip(
+                          label: Text('$days ngày'),
+                          selected: selected,
+                          selectedColor: _brownMain,
+                          backgroundColor: _brownSoft,
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : _textDark,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
                           ),
+                          onSelected: (_) => setDialogState(() {
+                            isCustomRange = false;
+                            daysToBorrow = days;
+                            startDate = DateTime.now();
+                            endDate = startDate.add(Duration(days: days));
+                          }),
                         );
                       }).toList(),
                     ),
@@ -1669,134 +1668,57 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        isWideScreen ? 12 : MediaQuery.of(context).padding.top + 8,
+        16,
+        12,
+      ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _borderBrown),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    'assets/images/logothietbididong.jpg',
-                    fit: BoxFit.contain,
-                  ),
+                  borderRadius: BorderRadius.circular(7),
+                  child: Image.asset('assets/images/logothietbididong.jpg', fit: BoxFit.contain),
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Thư Viện Điện Tử',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: _brownDark,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  Text(
-                    'Thư viện sách điện tử & Mượn sách trực tuyến',
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 380),
-                      child: SizedBox(
-                        height: 38,
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (val) {
-                            setState(() {
-                              _searchQuery = val.trim();
-                              _currentPage = 1;
-                            });
-                          },
-                          style: const TextStyle(fontSize: 13),
-                          decoration: InputDecoration(
-                            hintText: 'Tìm kiếm tên sách, tác giả...',
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                            suffixIcon: const Icon(Icons.search, size: 18, color: _brownMuted),
-                            filled: true,
-                            fillColor: _creamBg,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
-                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _brownMain, width: 1.5)),
-                          ),
-                        ),
-                      ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Thư Viện Điện Tử',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _brownDark),
                     ),
-                  ),
-                ),
-              ),
-              if (isWideScreen) ...[
-                PopupMenuButton<String>(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(
-                      children: [
-                        Text('Khách hàng: $_userName', style: const TextStyle(color: _textDark, fontSize: 13, fontWeight: FontWeight.w600)),
-                        const Icon(Icons.arrow_drop_down, color: _textMuted),
-                      ],
-                    ),
-                  ),
-                  onSelected: (val) {
-                    if (val == 'logout') {
-                      FirebaseAuth.instance.signOut();
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      enabled: false,
-                      child: Text('MSSV/Cán bộ: $_userMssv', style: const TextStyle(fontSize: 12, color: _textMuted)),
-                    ),
-                    PopupMenuItem(
-                      enabled: false,
-                      child: Text('Vai trò: ${_isAdmin ? 'Thủ thư (Admin)' : 'Sinh viên'}', style: const TextStyle(fontSize: 12, color: _brownMain, fontWeight: FontWeight.bold)),
-                    ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem(
-                      value: 'logout',
-                      child: Row(
-                        children: [
-                          Icon(Icons.logout, size: 18, color: Colors.redAccent),
-                          SizedBox(width: 8),
-                          Text('Đăng xuất'),
-                        ],
-                      ),
+                    Text(
+                      'Hệ thống mượn sách trực tuyến',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                     ),
                   ],
                 ),
-                const SizedBox(width: 12),
-              ],
-              if (_isAdmin) ...[
+              ),
+
+              if (isWideScreen && _isAdmin) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brownMain,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    elevation: 2,
-                    shadowColor: _brownMain.withValues(alpha: 0.3),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1805,36 +1727,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: true)),
                     );
                   },
-                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                  label: const Text(
-                    'Quản Lý Đơn Hàng',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                  icon: const Icon(Icons.local_shipping_outlined, size: 16),
+                  label: const Text('Đơn hàng', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brownLight,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    elevation: 2,
-                    shadowColor: _brownLight.withValues(alpha: 0.3),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: _showCategoryManagementDialog,
-                  icon: const Icon(Icons.category_outlined, size: 18),
-                  label: const Text(
-                    'Quản Lý Thể Loại',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                  icon: const Icon(Icons.category_outlined, size: 16),
+                  label: const Text('Thể loại', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.amber.shade900,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    elevation: 2,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1843,19 +1756,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const ComplaintManagementScreen()),
                     );
                   },
-                  icon: const Icon(Icons.gavel_rounded, size: 18),
-                  label: const Text(
-                    'Quản Lý Khiếu Nại',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                  icon: const Icon(Icons.gavel_rounded, size: 16),
+                  label: const Text('Khiếu nại', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.deepOrange.shade800,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    elevation: 2,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1864,20 +1773,50 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const SurchargeManagementScreen()),
                     );
                   },
-                  icon: const Icon(Icons.build_circle_rounded, size: 18),
-                  label: const Text(
-                    'Quản Lý Phụ Thu',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
+                  icon: const Icon(Icons.build_circle_rounded, size: 16),
+                  label: const Text('Phụ thu', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 ),
+                const SizedBox(width: 6),
+              ] else if (_isAdmin) ...[
+                PopupMenuButton<String>(
+                  icon: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    decoration: BoxDecoration(color: _brownSoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.admin_panel_settings, size: 18, color: _brownMain),
+                        SizedBox(width: 4),
+                        Text('Admin', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _brownMain)),
+                        Icon(Icons.arrow_drop_down, size: 16, color: _brownMain),
+                      ],
+                    ),
+                  ),
+                  onSelected: (val) {
+                    if (val == 'orders') {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: true)));
+                    } else if (val == 'categories') {
+                      _showCategoryManagementDialog();
+                    } else if (val == 'complaints') {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const ComplaintManagementScreen()));
+                    } else if (val == 'surcharges') {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const SurchargeManagementScreen()));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'orders', child: Text('📦 Quản Lý Đơn Hàng')),
+                    PopupMenuItem(value: 'categories', child: Text('🏷️ Quản Lý Thể Loại')),
+                    PopupMenuItem(value: 'complaints', child: Text('⚠️ Quản Lý Khiếu Nại')),
+                    PopupMenuItem(value: 'surcharges', child: Text('💵 Quản Lý Phụ Thu')),
+                  ],
+                ),
+                const SizedBox(width: 4),
               ] else ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _brownMain,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    elevation: 2,
-                    shadowColor: _brownMain.withValues(alpha: 0.3),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () {
@@ -1886,14 +1825,45 @@ class _HomeScreenState extends State<HomeScreen> {
                       MaterialPageRoute(builder: (_) => const MyBorrowsScreen(isAdmin: false)),
                     );
                   },
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                  icon: const Icon(Icons.shopping_bag_outlined, size: 16),
                   label: Text(
-                    '📦 Đơn Hàng Của Tôi (${activeBorrowCount > 0 ? activeBorrowCount : 0})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    isWideScreen ? 'Đơn hàng ($activeBorrowCount)' : 'Đơn ($activeBorrowCount)',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                 ),
+                const SizedBox(width: 4),
               ],
+
+              IconButton(
+                icon: const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 20),
+                tooltip: 'Đăng xuất',
+                onPressed: () => FirebaseAuth.instance.signOut(),
+              ),
             ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 38,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) {
+                setState(() {
+                  _searchQuery = val.trim();
+                  _currentPage = 1;
+                });
+              },
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Tìm kiếm tên sách, tác giả...',
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+                suffixIcon: const Icon(Icons.search, size: 18, color: _brownMuted),
+                filled: true,
+                fillColor: _creamBg,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _borderBrown)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: _brownMain, width: 1.5)),
+              ),
+            ),
           ),
         ],
       ),
@@ -1967,31 +1937,35 @@ class _HomeScreenState extends State<HomeScreen> {
     final sortedBooks = List<Book>.from(books);
     sortedBooks.sort((a, b) => b.borrowCount.compareTo(a.borrowCount));
     final hotBook = sortedBooks.first;
+    final isWideScreen = MediaQuery.of(context).size.width > 800;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       child: Column(
         children: [
           SizedBox(
-            height: 240,
+            height: isWideScreen ? 240 : 185,
             child: PageView(
               controller: _bannerPageController,
               onPageChanged: (idx) => setState(() => _currentBannerIndex = idx),
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isWideScreen ? 28 : 16,
+                    vertical: isWideScreen ? 24 : 14,
+                  ),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFFFBF8F3), Color(0xFFF5EBE6)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
                         color: const Color(0xFF5D4037).withValues(alpha: 0.12),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                     border: Border.all(color: const Color(0xFFE8DCD5)),
@@ -2004,37 +1978,40 @@ class _HomeScreenState extends State<HomeScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const Text(
-                              'MiniBook_',
+                              'Thư Viện Điện Tử_',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFFD84315),
-                                letterSpacing: 1.0,
+                                letterSpacing: 0.5,
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'The Best Online\nBook Shop',
+                            const SizedBox(height: 4),
+                            Text(
+                              'The Best Online Book Shop',
                               style: TextStyle(
-                                fontSize: 26,
+                                fontSize: isWideScreen ? 26 : 18,
                                 fontWeight: FontWeight.w900,
                                 color: _brownDark,
                                 height: 1.15,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
-                              'Khám phá ngay đầu sách "${hotBook.title}" đang được thuê nhiều nhất tuần qua.',
+                              'Khám phá ngay "${hotBook.title}" đang được thuê nhiều nhất.',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5, color: _textMuted),
+                              style: TextStyle(fontSize: isWideScreen ? 12.5 : 11, color: _textMuted),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 10),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _brownMain,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isWideScreen ? 18 : 12,
+                                  vertical: isWideScreen ? 9 : 6,
+                                ),
                                 elevation: 2,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
@@ -2045,24 +2022,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                   _showBorrowDialog(hotBook);
                                 }
                               },
-                              child: const Text('MƯỢN SÁCH NGAY', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                              child: Text(
+                                'MƯỢN SÁCH NGAY',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: isWideScreen ? 12.5 : 11),
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Container(
-                        width: 130,
-                        height: 185,
+                        width: isWideScreen ? 130 : 95,
+                        height: isWideScreen ? 185 : 135,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                           color: Colors.white,
-                          border: Border.all(color: Colors.white, width: 3),
+                          border: Border.all(color: Colors.white, width: 2),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.22),
-                              blurRadius: 14,
-                              offset: const Offset(0, 8),
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
@@ -2730,7 +2710,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     itemCount: pageBooks.length,
                                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                       crossAxisCount: crossAxisCount,
-                                      childAspectRatio: 0.65,
+                                      childAspectRatio: isWideScreen ? 0.65 : 0.58,
                                       crossAxisSpacing: 16,
                                       mainAxisSpacing: 16,
                                     ),
