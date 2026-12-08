@@ -1278,19 +1278,6 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
                     ),
 
                   if (!widget.isAdmin)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _brownEspresso,
-                        side: const BorderSide(color: _brownBorder),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      onPressed: () => _showQrModal(record),
-                      icon: const Icon(Icons.qr_code_rounded, size: 16),
-                      label: const Text('Mã QR', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-
-                  if (!widget.isAdmin)
                     if (record.isPaid)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1397,13 +1384,6 @@ class _MyBorrowsScreenState extends State<MyBorrowsScreen> {
           widget.isAdmin ? 'Quản Lý Mượn / Trả Sách (Admin)' : 'Phiếu Mượn & Trả Sách Của Tôi',
           style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            tooltip: 'Quét QR Thanh Toán',
-            onPressed: _openPaymentQrScanner,
-          ),
-        ],
       ),
       body: Column(
         children: [
